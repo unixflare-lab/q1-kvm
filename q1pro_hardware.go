@@ -389,8 +389,12 @@ func applyQ1LedMode(mode string) error {
 	// Apply dark modes immediately without waiting for status-led.sh's 5s poll.
 	switch normalized {
 	case Q1LedModeOff:
-		for _, led := range []string{"status:red", "status:green", "status:blue", "eth:link", "eth:act"} {
+		for _, led := range []string{"eth:link", "eth:act"} {
 			writeLEDTriggerAndBrightness(q1SysRoot, led, "none", "0")
+		}
+		// The case LED uses active-low GPIOs: red 66, green 67 and blue 68.
+		for _, gpio := range []string{"gpio66", "gpio67", "gpio68"} {
+			_ = os.WriteFile(filepath.Join(q1SysRoot, "class", "gpio", gpio, "value"), []byte("1\n"), 0644)
 		}
 	case Q1LedModeStatusOnly:
 		for _, led := range []string{"eth:link", "eth:act"} {

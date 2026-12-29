@@ -20,47 +20,73 @@ disable_port_led() {
     echo 0 >"$led/brightness" || return 1
 }
 
-led_mode() {
+read_mode() {
+    mode=normal
     if [ -r /run/q1-led-mode ]; then
-        IFS= read -r m </run/q1-led-mode 2>/dev/null || m=normal
-        case "$m" in
-            normal|status-only|off) echo "$m"; return;;
+        IFS= read -r mode </run/q1-led-mode 2>/dev/null || :
+        case "$mode" in
+            normal|status-only|off) ;;
+            *) mode=normal;;
         esac
     fi
-    echo normal
 }
 
-show_state() {
+# The Q1 device tree has no status LED class devices. The case LED is wired to
+# three active-low GPIOs: red 66, green 67 and blue 68.
+setup_status_led() {
+    for gpio in 66 67 68; do
+        dir=/sys/class/gpio/gpio$gpio
+        [ ! -d "$dir" ] || continue
+        echo "$gpio" >/sys/class/gpio/export || return 1
+        echo high >"$dir/direction" || return 1
+    done
+}
+
+set_colors() {
+    for led in red:66 green:67 blue:68; do
+        level=1
+        case " $1 " in *" ${led%:*} "*) level=0;; esac
+        echo "$level" >"/sys/class/gpio/gpio${led#*:}/value" || return 1
+    done
+}
+
+# Sets colors, on and off times in seconds, and one word per blink for about 5 s.
+# The image shell has no arithmetic.
+select_pattern() {
+    on=0; off=0; blinks=''
+    quick='1 2 3 4 5 6 7 8'
     case "$1" in
-        off) colors=''; on=0; off=0;;
-        boot) colors=red; on=0; off=0;;
-        offline) colors=red; on=300; off=300;;
-        address) colors='red green'; on=0; off=0;;
-        wifi-search) colors=blue; on=150; off=350;;
-        ble-wait) colors=blue; on=150; off=150;;
-        ble-pair) colors="green blue"; on=150; off=150;;
-        ble-accepted) colors=blue; on=0; off=0;;
-        ethernet) colors=green; on=0; off=0;;
-        wifi) colors=blue; on=0; off=0;;
-        ethernet-active) colors=green; on=1200; off=150;;
-        wifi-active) colors=blue; on=1200; off=150;;
+        off) colors='';;
+        boot) colors=red;;
+        offline) colors=red; on=0.3; off=0.3; blinks=$quick;;
+        address) colors='red green';;
+        wifi-search) colors=blue; on=0.15; off=0.35; blinks="$quick 9 10";;
+        ble-wait) colors=blue; on=0.15; off=0.15; blinks="$quick $quick";;
+        ble-pair) colors='green blue'; on=0.15; off=0.15; blinks="$quick $quick";;
+        ble-accepted) colors=blue;;
+        ethernet) colors=green;;
+        wifi) colors=blue;;
+        ethernet-active) colors=green; on=1.2; off=0.15; blinks='1 2 3 4';;
+        wifi-active) colors=blue; on=1.2; off=0.15; blinks='1 2 3 4';;
         *) return 1;;
     esac
-    for color in red green blue; do
-        led=/sys/class/leds/status:$color
-        [ -w "$led/trigger" ] && [ -w "$led/brightness" ] || return 1
-        echo none >"$led/trigger" || return 1
-        case " $colors " in
-            *" $color "*)
-                IFS= read -r level <"$led/max_brightness" || return 1
-                echo "$level" >"$led/brightness" || return 1
-                if [ "$on" != 0 ]; then
-                    echo timer >"$led/trigger" || return 1
-                    echo "$on" >"$led/delay_on" || return 1
-                    echo "$off" >"$led/delay_off" || return 1
-                fi;;
-            *) echo 0 >"$led/brightness" || return 1;;
-        esac
+}
+
+# Show the selected pattern for about 5 s. A mode change ends blinking early.
+show_pattern() {
+    if [ -z "$blinks" ]; then
+        set_colors "$colors" || :
+        sleep 5
+        return
+    fi
+    shown_mode=$mode
+    for _ in $blinks; do
+        set_colors "$colors" || { sleep 5; return; }
+        sleep "$on"
+        set_colors '' || { sleep 5; return; }
+        sleep "$off"
+        read_mode
+        [ "$mode" = "$shown_mode" ] || return 0
     done
 }
 
@@ -113,20 +139,19 @@ case "${1:-monitor}" in
     boot)
         configure_port_led link 1 0 || :
         configure_port_led act 0 1 || :
-        show_state boot
+        setup_status_led && select_pattern boot && set_colors "$colors"
         exit $?;;
     monitor) ;;
     *) exit 2;;
 esac
-previous=
+setup_status_led || :
 prev_mode=
 link_ready=0
 act_ready=0
 while :; do
-    mode=$(led_mode)
+    read_mode
     if [ "$mode" != "$prev_mode" ]; then
         prev_mode=$mode
-        previous=
         if [ "$mode" = normal ]; then
             link_ready=0
             act_ready=0
@@ -141,11 +166,6 @@ while :; do
         if [ "$link_ready" = 0 ] && configure_port_led link 1 0; then link_ready=1; fi
         if [ "$act_ready" = 0 ] && configure_port_led act 0 1; then act_ready=1; fi
     fi
-    if [ "$mode" = off ]; then
-        if [ "$previous" != off ] && show_state off; then previous=off; fi
-    else
-        current=$(state)
-        if [ "$current" != "$previous" ] && show_state "$current"; then previous=$current; fi
-    fi
-    sleep 5
+    if [ "$mode" = off ]; then select_pattern off; else select_pattern "$(state)"; fi
+    show_pattern
 done

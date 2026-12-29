@@ -1,45 +1,57 @@
 #!/bin/sh
-# Exercise the board script with real veth carriers and a private LED-class fixture.
+# Exercise the board script with real veth carriers and private LED and GPIO fixtures.
 set -eu
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/leds"
+mkdir "$work/leds" "$work/gpio"
 bwrap --unshare-user --uid 0 --gid 0 --unshare-pid --unshare-net --cap-add CAP_NET_ADMIN --cap-add CAP_SYS_ADMIN \
     --die-with-parent --ro-bind / / --dev /dev --proc /proc --tmpfs /sys --tmpfs /run --tmpfs /tmp \
-    --bind "$work/leds" /run/leds --ro-bind "$base/status-led.sh" /run/status-led -- /bin/sh -eu <<'TEST'
+    --bind "$work/leds" /run/leds --bind "$work/gpio" /run/gpio --ro-bind "$base/status-led.sh" /run/status-led -- /bin/sh -eu <<'TEST'
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
 mount --bind /run/leds /sys/class/leds
+mount --bind /run/gpio /sys/class/gpio
 ip link add eth0 type veth peer name ethpeer
 ip link add wlan0 type veth peer name wifipeer
 ip link set eth0 up
 ip link set wlan0 up
 led=/sys/class/leds
-for color in red green blue; do
-    mkdir "$led/status:$color"
-    echo 255 >"$led/status:$color/max_brightness"
-    for attr in trigger brightness delay_on delay_off; do echo 0 >"$led/status:$color/$attr"; done
-done
-expect() {
-    label=$1; colors=$2; on=$3; off=$4
-    for _ in $(seq 1 65); do
-        matches=0
-        for color in red green blue; do
-            dir="$led/status:$color"
-            level=0; trigger=none
-            case " $colors " in *" $color "*) level=255; [ "$on" = 0 ] || trigger=timer;; esac
-            [ "$(cat "$dir/brightness")" = "$level" ] && [ "$(cat "$dir/trigger")" = "$trigger" ] || continue
-            if [ "$trigger" = timer ]; then
-                [ "$(cat "$dir/delay_on")" = "$on" ] && [ "$(cat "$dir/delay_off")" = "$off" ] || continue
-            fi
-            matches=$((matches+1))
-        done
-        if [ "$matches" = 3 ]; then echo "PASS $label"; return; fi
-        sleep 0.1
-    done
-    echo "Timed out: $label" >&2
-    return 1
-}
+for gpio in 66 67 68; do mkdir "/sys/class/gpio/gpio$gpio"; echo 1 >"/sys/class/gpio/gpio$gpio/value"; done
+cat >/run/expect.py <<'PY'
+# Sample the active-low GPIOs and compare the lit colors and blink timing.
+import sys, time
+label, colors, on, off = sys.argv[1], sys.argv[2].split(), int(sys.argv[3]), int(sys.argv[4])
+pins = {'red': 66, 'green': 67, 'blue': 68}
+def lit():
+    return {c for c, n in pins.items() if open(f'/sys/class/gpio/gpio{n}/value').read().strip() == '0'}
+def matches():
+    span, high, edges, last = max(1.0, 3 * (on + off) / 1000), 0, 0, None
+    samples, end = 0, time.monotonic() + span
+    while time.monotonic() < end:
+        now = lit()
+        # Colors change one at a time, so tolerate a short partial state.
+        if now not in (set(), set(colors)):
+            time.sleep(0.005)
+            now = lit()
+            if now not in (set(), set(colors)):
+                return False
+        state = bool(now)
+        edges += last is not None and state != last
+        last, samples, high = state, samples + 1, high + state
+        time.sleep(0.004)
+    duty = high / samples
+    if not on:
+        return edges == 0 and duty == (1 if colors else 0)
+    want = 2 * span * 1000 / (on + off)
+    return abs(duty - on / (on + off)) < 0.12 and want * 0.6 <= edges <= want + 2
+deadline = time.monotonic() + 25
+while time.monotonic() < deadline:
+    if matches():
+        print('PASS', label, flush=True)
+        sys.exit(0)
+sys.exit(f'Timed out: {label}')
+PY
+expect() { python3 /run/expect.py "$@"; }
 sh /run/status-led boot
 expect boot red 0 0
 sh /run/status-led &

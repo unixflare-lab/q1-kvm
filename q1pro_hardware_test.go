@@ -140,7 +140,10 @@ func TestQ1ProLedModeExtendedTelemetryAndMetrics(t *testing.T) {
 	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in0/value", "1\n")
 	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in1/value", "0\n")
 	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in2/value", "1\n")
-	for _, led := range []string{"status:red", "status:green", "status:blue", "eth:link", "eth:act"} {
+	for _, gpio := range []string{"gpio66", "gpio67", "gpio68"} {
+		writeFixtureFile(t, sysRoot, "class/gpio/"+gpio+"/value", "0\n")
+	}
+	for _, led := range []string{"eth:link", "eth:act"} {
 		writeFixtureFile(t, sysRoot, "class/leds/"+led+"/trigger", "default-on\n")
 		writeFixtureFile(t, sysRoot, "class/leds/"+led+"/brightness", "255\n")
 	}
@@ -160,7 +163,12 @@ func TestQ1ProLedModeExtendedTelemetryAndMetrics(t *testing.T) {
 	if raw, err := os.ReadFile(q1LedModeStatePath); err != nil || strings.TrimSpace(string(raw)) != Q1LedModeOff {
 		t.Fatalf("led mode file = %q, err=%v", string(raw), err)
 	}
-	for _, led := range []string{"status:blue", "eth:link"} {
+	for _, gpio := range []string{"gpio66", "gpio67", "gpio68"} {
+		if b, err := os.ReadFile(filepath.Join(sysRoot, "class/gpio", gpio, "value")); err != nil || strings.TrimSpace(string(b)) != "1" {
+			t.Fatalf("%s = %q, want 1 (off)", gpio, string(b))
+		}
+	}
+	for _, led := range []string{"eth:link", "eth:act"} {
 		if b, err := os.ReadFile(filepath.Join(sysRoot, "class/leds", led, "brightness")); err != nil || strings.TrimSpace(string(b)) != "0" {
 			t.Fatalf("led %s brightness = %q, want 0", led, string(b))
 		}

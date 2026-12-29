@@ -1,14 +1,14 @@
-# Q1 Pro LEDs
+# Q1 LEDs
 
-The stock DT uses `gpio-leds` with active-low outputs. The driver applies polarity and the firmware selects the LED class triggers.
+The stock DT describes only the two Ethernet LEDs, through `gpio-leds`. The case LED has no LED class device, so `status-led.sh` drives its three active-low GPIOs through sysfs. The color mapping comes from the stock `libgpio.so`.
 
 | LED | Class name | GPIO |
 | --- | --- | --- |
 | Ethernet link | `eth:link` | GPIO1_A3 |
 | Ethernet RX/TX | `eth:act` | GPIO1_A4 |
-| Case blue | `status:blue` | GPIO2_A3 |
-| Case red | `status:red` | GPIO2_A6 |
-| Case green | `status:green` | GPIO2_A7 |
+| Case red | none, sysfs GPIO 66 | GPIO2_A2 |
+| Case green | none, sysfs GPIO 67 | GPIO2_A3 |
+| Case blue | none, sysfs GPIO 68 | GPIO2_A4 |
 
 | Case light | Meaning |
 | --- | --- |
