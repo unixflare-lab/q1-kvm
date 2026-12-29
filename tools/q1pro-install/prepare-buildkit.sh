@@ -48,6 +48,9 @@ download wpa_supplicant-2.12.tar.gz \
 download openssl-3.6.5.tar.gz \
     https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz \
     a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98
+download opus-1.5.2.tar.gz \
+    https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz \
+    65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1
 
 if [ ! -e "$out/sdk" ]; then
     mkdir -- "$work/sdk"
@@ -61,6 +64,7 @@ test -x "$BUILDKIT_PATH/bin/arm-rockchip830-linux-uclibcgnueabihf-gcc"
 "$here/../q1pro-image/build-busybox.sh" "$archives/busybox-1.37.0.tar.bz2" "$work/busybox-arm"
 "$here/../q1pro-image/build-dropbear.sh" "$archives/dropbear-2026.94.tar.bz2" "$work/dropbearmulti-arm"
 "$here/../q1pro-image/build-wifi.sh" "$archives" "$work/wifi"
-mv -- "$work/busybox-arm" "$work/dropbearmulti-arm" "$out/bin/"
+"$here/../q1pro-image/build-opus.sh" "$archives/opus-1.5.2.tar.gz" "$work/libopus.so.0"
+mv -- "$work/busybox-arm" "$work/dropbearmulti-arm" "$work/libopus.so.0" "$out/bin/"
 mv -- "$work/wifi/wpa_cli" "$work/wifi/wpa_supplicant" "$out/wifi/"
 printf 'Build inputs are ready in %s\n' "$out"

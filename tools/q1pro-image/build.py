@@ -16,7 +16,7 @@ from stock import convert, read_stock, VOLUME_SIZE
 HERE = Path(__file__).resolve().parent
 TOOLCHAIN = "arm-rockchip830-linux-uclibcgnueabihf"
 KERNEL = "5.10.160-android"
-SYSTEM_VERSION = "0.1.0-q1.4"
+SYSTEM_VERSION = "0.1.0-q1.5"
 ALSA = "usr/lib/libasound.so.2.0.0"
 # The RK628 HDMI-RX bridge needs no per-device firmware blob (unlike the Q1 Pro
 # LT7911D). Only the Rockit MCU firmware is required.
@@ -129,8 +129,7 @@ def stage(args, root, work):
     link(root/"var/lib/dbus/machine-id", "/run/q1-ble/machine-id")
     install(HERE/"status-led.sh", root/"sbin/q1-status-led", 0o755)
     install(HERE/"wifi.modules", root/"etc/jetkvm-wifi-modules", 0o644)
-    if args.opus:
-        install(args.opus, root/"lib/libopus.so.0", 0o755)
+    install(args.opus, root/"lib/libopus.so.0", 0o755)
     install_runtime(root, args.sdk)
     device_tree = root/"proc/device-tree"
     device_tree.mkdir()
@@ -211,7 +210,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ["mtd6", "sdk", "busybox", "dropbear", "wifi", "app", "output"]:
         p.add_argument("--"+name, type=Path, required=True)
-    p.add_argument("--opus", type=Path, default=None, help="Optional ARM libopus.so.0 for stereo Opus audio")
+    p.add_argument("--opus", type=Path, required=True, help="ARM libopus.so.0 for stereo Opus audio")
     args = p.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".q1pro-", dir=args.output) as temp:

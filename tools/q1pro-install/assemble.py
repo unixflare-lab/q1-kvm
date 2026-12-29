@@ -35,10 +35,8 @@ def assemble(args):
                 sys.executable, "-B", TOOLS / "q1pro-image/build.py",
                 "--mtd6", args.stock_mtd6, "--sdk", args.sdk, "--app", args.app,
                 "--busybox", args.busybox, "--dropbear", args.dropbear,
-                "--wifi", args.wifi, "--output", release,
+                "--wifi", args.wifi, "--opus", args.opus, "--output", release,
             ]
-            if args.opus:
-                build_cmd.extend(["--opus", args.opus])
             subprocess.run(build_cmd, check=True)
 
             images = work / "images"
@@ -74,7 +72,7 @@ def main():
     parser.add_argument("--busybox", type=Path, required=True, help="ARM BusyBox built for Q1")
     parser.add_argument("--dropbear", type=Path, required=True, help="ARM dropbearmulti built for Q1")
     parser.add_argument("--wifi", type=Path, required=True, help="directory with ARM wpa_supplicant and wpa_cli")
-    parser.add_argument("--opus", type=Path, default=None, help="optional ARM libopus.so.0 for 48 kHz stereo Opus audio")
+    parser.add_argument("--opus", type=Path, required=True, help="ARM libopus.so.0 for 48 kHz stereo Opus audio")
     parser.add_argument("--out", type=Path, required=True, help="new private directory for both local images")
     args = parser.parse_args()
     try:
