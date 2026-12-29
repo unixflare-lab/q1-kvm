@@ -307,6 +307,9 @@ func rpcSetEDID(edid string) error {
 	if isInternalDisabledEDID(edid) {
 		return fmt.Errorf("invalid EDID")
 	}
+	if isQ1Pro() && edid != "" && !edidDeclaresHDMI(edid) {
+		return fmt.Errorf("the EDID does not describe an HDMI display")
+	}
 
 	if edid == "" {
 		logger.Info().Msg("Restoring EDID to default")

@@ -55,6 +55,9 @@ func configuredVideoEDID() string {
 		}
 		return native.DefaultEDID
 	}
+	if isQ1Pro() && !edidDeclaresHDMI(config.EdidString) {
+		return q1DefaultEDID
+	}
 	return config.EdidString
 }
 

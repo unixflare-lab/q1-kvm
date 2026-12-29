@@ -1,6 +1,11 @@
 package kvm
 
-import "github.com/jetkvm/kvm/internal/native"
+import (
+	"bytes"
+	"encoding/hex"
+
+	"github.com/jetkvm/kvm/internal/native"
+)
 
 // EDIDPreset is an EDID the device offers by name. The list lives here so the
 // UI does not carry its own copy and the device decides what it advertises.
@@ -21,9 +26,38 @@ var edidPresets = []EDIDPreset{
 	{Name: "Vertical 8:9 (LG DualUp), 1280x1440", EDID: "00FFFFFFFFFFFF0028B404000101010101240104802F347856EE91A3544C99260F5054210800D1C0A9C081C081800101010101010101E73100A050A0295030203A00D20C1200001A023A801871382D40582C4500D20C1200001E000000FD00324B285F0F010A202020202000000000FC004A65744B564D203878390A2020011402031041419023097F0765030C001000011D007251D01E206E285500D20C1200001E000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000BB"},
 }
 
+// edidDeclaresHDMI reports whether an EDID carries the HDMI vendor block. A source
+// sends DVI to a display without it, and the Q1 bridge then captures a black picture.
+func edidDeclaresHDMI(edid string) bool {
+	data, err := hex.DecodeString(edid)
+	if err != nil {
+		return false
+	}
+	for start := 128; start+128 <= len(data); start += 128 {
+		block := data[start : start+128]
+		if block[0] != 0x02 {
+			continue
+		}
+		end := min(int(block[2]), 127)
+		for i := 4; i < end; i += 1 + int(block[i]&0x1f) {
+			payload := block[i+1 : min(i+1+int(block[i]&0x1f), 127)]
+			if block[i]>>5 == 3 && bytes.HasPrefix(payload, []byte{0x03, 0x0c, 0x00}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func rpcGetEDIDPresets() ([]EDIDPreset, error) {
 	if isQ1Pro() {
-		return append([]EDIDPreset{{Name: "OrayBox Q1 Default", EDID: q1DefaultEDID}}, edidPresets...), nil
+		presets := []EDIDPreset{{Name: "OrayBox Q1 Default", EDID: q1DefaultEDID}}
+		for _, preset := range edidPresets {
+			if edidDeclaresHDMI(preset.EDID) {
+				presets = append(presets, preset)
+			}
+		}
+		return presets, nil
 	}
 	return edidPresets, nil
 }

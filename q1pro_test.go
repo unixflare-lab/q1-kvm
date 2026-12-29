@@ -88,8 +88,26 @@ func TestQ1EDIDSelection(t *testing.T) {
 		t.Fatalf("start rewrote the bridge EDID: %v, %d writes", err, len(bridge.writes))
 	}
 	presets, _ := rpcGetEDIDPresets()
-	if len(presets) != len(edidPresets)+1 || presets[0].EDID != q1DefaultEDID {
+	if len(presets) < 2 || presets[0].EDID != q1DefaultEDID {
 		t.Fatal("the bridge EDID must be the first preset")
+	}
+	for _, preset := range presets {
+		if !edidDeclaresHDMI(preset.EDID) {
+			t.Fatalf("%s makes the source send DVI", preset.Name)
+		}
+	}
+	for _, preset := range edidPresets {
+		if strings.HasPrefix(preset.Name, "Acer") && rpcSetEDID(preset.EDID) == nil {
+			t.Fatal("accepted an EDID without the HDMI vendor block")
+		}
+	}
+	if err := SaveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	config = nil
+	LoadConfig()
+	if configuredVideoEDID() != q1DefaultEDID {
+		t.Fatal("a config without an EDID must keep the bridge EDID")
 	}
 	if err := rpcSetEDID(native.DefaultEDID); err != nil || bridge.current != native.DefaultEDID {
 		t.Fatalf("EDID was not applied: %v", err)
