@@ -201,7 +201,7 @@ def trial(work, args):
                 "/",
                 "compatible",
                 "linux,dummy-virt",
-                "oraybox,q1pro",
+                "oraybox,q1",
                 "rockchip,rv1106",
             )
         cmdline = "console=ttyAMA0 earlycon mem=216M loglevel=5 panic=1 block2mtd.block2mtd=/dev/vda,131072 ubi.mtd=0,4032 ubi.block=0,0 root=/dev/ubiblock0_0 rootfstype=squashfs ro softdog.soft_margin=15"

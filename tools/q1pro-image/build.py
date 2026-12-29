@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an offline Q1 Pro software volume from an explicit hardware allowlist."""
+"""Build an offline OrayBox Q1 software volume from an explicit hardware allowlist."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -16,9 +16,11 @@ from stock import convert, read_stock, VOLUME_SIZE
 HERE = Path(__file__).resolve().parent
 TOOLCHAIN = "arm-rockchip830-linux-uclibcgnueabihf"
 KERNEL = "5.10.160-android"
-SYSTEM_VERSION = "0.1.0-q1pro.23"
+SYSTEM_VERSION = "0.1.0-q1.1"
 ALSA = "usr/lib/libasound.so.2.0.0"
-FIRMWARE = ["lib/firmware/hpmcu_wrap.bin", "lib/firmware/lt7911d/lt7911d.bin"]
+# The RK628 HDMI-RX bridge needs no per-device firmware blob (unlike the Q1 Pro
+# LT7911D). Only the Rockit MCU firmware is required.
+FIRMWARE = ["lib/firmware/hpmcu_wrap.bin"]
 BLE_TOOLS = ["usr/bin/bluetoothd", "usr/bin/hciattach", "usr/bin/dbus-daemon"]
 BLE_LIBRARIES = {
     "libdbus-1.so.3": "libdbus-1.so.3.26.1",
@@ -132,7 +134,7 @@ def stage(args, root, work):
     install_runtime(root, args.sdk)
     device_tree = root/"proc/device-tree"
     device_tree.mkdir()
-    (device_tree/"compatible").write_bytes(b"oraybox,q1pro\0rockchip,rv1106\0")
+    (device_tree/"compatible").write_bytes(b"oraybox,q1\0rockchip,rv1106\0")
     app_info = json.loads(run("qemu-arm", "-L", root, root/APP, "--version-json", capture=True))
     (device_tree/"compatible").unlink()
     device_tree.rmdir()
@@ -142,7 +144,7 @@ def stage(args, root, work):
     install(HERE/"mdev.conf", root/"etc/mdev.conf", 0o644)
     install(HERE/"launch", root/"sbin/start-jetkvm", 0o755)
     install(HERE/"modules.list", root/"etc/jetkvm-modules", 0o644)
-    (root/"etc/jetkvm-sku").write_text("oraybox-q1pro\n")
+    (root/"etc/jetkvm-sku").write_text("oraybox-q1\n")
     (root/"version").write_text(SYSTEM_VERSION + "\n")
     (root/"etc/inittab").write_text("::sysinit:/etc/rcS\n::respawn:/sbin/start-jetkvm\n::respawn:/sbin/start-wifi\n::respawn:/sbin/q1-status-led\n::shutdown:/bin/sync\n")
     for name in ("hosts", "hostname", "resolv.conf"):
@@ -189,7 +191,7 @@ def verify(payload, expected, work):
     # Test the loader and main executable with this root's libraries. The
     # synthetic DT property supplies the SoC identifier to Rockit's constructor.
     (root/"proc/device-tree").mkdir()
-    (root/"proc/device-tree/compatible").write_bytes(b"oraybox,q1pro\0rockchip,rv1106\0")
+    (root/"proc/device-tree/compatible").write_bytes(b"oraybox,q1\0rockchip,rv1106\0")
     version = json.loads(run("qemu-arm", "-L", root, root/APP, "--version-json", capture=True))
     if version.get("platform") != "linux/arm":
         raise ValueError("application did not identify the expected target")
@@ -222,7 +224,7 @@ def main():
             "-mkfs-time", "1", "-p", "dev/console c 0600 0 0 5 1", "-p", "dev/null c 0666 0 0 1 3")
         payload.write_bytes(convert(sq.read_bytes(), True))
         version = verify(payload, files, work)
-        result = {"sku": "oraybox-q1pro", "stock": "1.0.0_87160a", "kernel": KERNEL, "system": SYSTEM_VERSION,
+        result = {"sku": "oraybox-q1", "stock": "1.0.4.0_5c5f9d", "kernel": KERNEL, "system": SYSTEM_VERSION,
                   "volume0_capacity": VOLUME_SIZE, "image_bytes": payload.stat().st_size,
                   "hashes": {f.name: sha(f) for f in (sq,payload)}, "app": version,
                   "files": files}

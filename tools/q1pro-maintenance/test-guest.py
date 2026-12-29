@@ -87,7 +87,7 @@ def boot(work, kernel, image, flash, fixture_disk, phase):
     model = "virt,gic-version=3"
     dtb = work / f"{phase}.dtb"
     run(*args, "-machine", f"{model},dumpdtb={dtb}", capture_output=True)
-    run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1pro", "rockchip,rv1106")
+    run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1", "rockchip,rv1106")
     cmdline = ("console=ttyAMA0 rdinit=/init panic=1 q1maintenance_test=1 "
                f"block2mtd.block2mtd=/dev/vda,131072 ubi.mtd=0,4032 q1maintenance_phase={phase}")
     if phase == "interrupt":
@@ -118,7 +118,7 @@ def test(work, args):
     fixtures = work / "fixture-files"
     fixtures.mkdir()
     flash = ubi_boot.make_flash(work, release / "q1pro-rootfs.squashfs")
-    (fixtures / "userdata.sha256").write_text(padded_sha((work / "state.ubifs").read_bytes(), 434 * 126976))
+    (fixtures / "userdata.sha256").write_text(padded_sha((work / "state.ubifs").read_bytes(), 1388 * 126976))
     make_cases(work, fixtures, release, args.stock_mtd6)
     env = {**os.environ, "GOOS": "linux", "GOARCH": "arm", "GOARM": "7", "CGO_ENABLED": "0"}
     run("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", fixtures / "maintenance", "./tools/q1pro-maintenance", cwd=REPO, env=env)

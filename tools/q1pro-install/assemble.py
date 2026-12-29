@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the Q1 Pro installer and rollback image from local factory backups."""
+"""Assemble the OrayBox Q1 installer and rollback image from local factory backups."""
 
 import argparse
 from pathlib import Path
@@ -68,11 +68,11 @@ def main():
     parser.add_argument("--boot", type=Path, required=True, help="full 4 MiB boot partition backup")
     parser.add_argument("--boot-sha256", type=boot_checksum, required=True,
                         help="digest confirmed by a second read from the same device")
-    parser.add_argument("--stock-mtd6", type=Path, required=True, help="stock 1.0.0_87160a mtd6 backup")
+    parser.add_argument("--stock-mtd6", type=Path, required=True, help="stock 1.0.4.0_5c5f9d mtd6 backup")
     parser.add_argument("--sdk", type=Path, required=True, help="extracted JetKVM ARM buildkit")
     parser.add_argument("--app", type=Path, required=True, help="JetKVM ARM application from the release")
-    parser.add_argument("--busybox", type=Path, required=True, help="ARM BusyBox built for Q1 Pro")
-    parser.add_argument("--dropbear", type=Path, required=True, help="ARM dropbearmulti built for Q1 Pro")
+    parser.add_argument("--busybox", type=Path, required=True, help="ARM BusyBox built for Q1")
+    parser.add_argument("--dropbear", type=Path, required=True, help="ARM dropbearmulti built for Q1")
     parser.add_argument("--wifi", type=Path, required=True, help="directory with ARM wpa_supplicant and wpa_cli")
     parser.add_argument("--opus", type=Path, default=None, help="optional ARM libopus.so.0 for 48 kHz stereo Opus audio")
     parser.add_argument("--out", type=Path, required=True, help="new private directory for both local images")

@@ -61,8 +61,8 @@ func bundleTestImage() []byte {
 
 func bundleTestMetadata(image []byte) map[string]any {
 	return map[string]any{
-		"board": "oraybox,q1pro", "format": 1, "kernel": "5.10.160-android", "partition": "rootfs",
-		"stock_base": "1.0.0_87160a", "ubi_volume": "rootfs", "volume_id": 0, "app": "0.1.0-test",
+		"board": "oraybox,q1", "format": 1, "kernel": "5.10.160-android", "partition": "rootfs",
+		"stock_base": "1.0.4.0_5c5f9d", "ubi_volume": "rootfs", "volume_id": 0, "app": "0.1.0-test",
 		"size": len(image), "sha256": fmt.Sprintf("%x", sha256.Sum256(image)),
 	}
 }
@@ -113,7 +113,7 @@ func TestVerifyBundleSignedMetadata(t *testing.T) {
 		set  func(map[string]any)
 	}{
 		{"format", func(m map[string]any) { m["format"] = 2 }},
-		{"board", func(m map[string]any) { m["board"] = "oraybox,q1" }},
+		{"board", func(m map[string]any) { m["board"] = "oraybox,q1pro" }},
 		{"kernel", func(m map[string]any) { m["kernel"] = "5.10.160" }},
 		{"base", func(m map[string]any) { m["stock_base"] = "another" }},
 		{"partition", func(m map[string]any) { m["partition"] = "boot" }},
@@ -301,7 +301,7 @@ func TestVerifyPackagePyPack(t *testing.T) {
 	b := bundleTestImage()
 	writeBundleTestFile(t, filepath.Join(dir, "q1pro-rootfs.sfoo"), b)
 	writeBundleTestFile(t, filepath.Join(dir, "manifest.json"), bundleTestJSON(t, map[string]any{
-		"sku": "oraybox-q1pro", "stock": "1.0.0_87160a", "kernel": "5.10.160-android", "volume0_capacity": bundleImageLimit,
+		"sku": "oraybox-q1", "stock": "1.0.4.0_5c5f9d", "kernel": "5.10.160-android", "volume0_capacity": bundleImageLimit,
 		"image_bytes": len(b), "hashes": map[string]string{"q1pro-rootfs.sfoo": fmt.Sprintf("%x", sha256.Sum256(b))}, "app": map[string]string{"version": "0.1.0-test"},
 	}))
 	dst := filepath.Join(dir, "package.tar")

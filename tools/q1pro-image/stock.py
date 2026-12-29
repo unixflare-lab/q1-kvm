@@ -1,4 +1,4 @@
-"""Read the geometry and known software payload of Q1 Pro 1.0.0_87160a."""
+"""Read the geometry and known software payload of OrayBox Q1 1.0.4.0_5c5f9d."""
 import hashlib
 from pathlib import Path
 import struct
@@ -8,8 +8,12 @@ ERASE = 131072
 VID = 2048
 DATA = 4096
 LEB = ERASE - DATA
-VOLUME_SIZE = 206 * LEB
-STOCK_SQUASH_SHA256 = "16cfa9f188d7c9f64e8330c7b1479cc2d5887f2f3920105236f29e7f3f331e7d"
+# Capacity reserved for our read-only rootfs volume. The stock Q1 rootfs is
+# only 164 LEB (a 20 MiB squashfs); our JetKVM rootfs is larger, so reserve
+# more. 256 LEB leaves wide margin over the Q1 Pro build (206) while the
+# 211 MiB (1688 PEB) mtd6 keeps ~1388 LEB for rootfs_data.
+VOLUME_SIZE = 256 * LEB
+STOCK_SQUASH_SHA256 = "be8f9f520f1d8cca48bb89b58eba93efe6e23fbadd6beff9b5127fc3e001b225"
 
 
 def convert(image, to_stock):
@@ -34,8 +38,8 @@ def read_stock(path: Path):
     # volume table records are needed for this specific board revision.
     blocks, layouts = {}, {}
     with path.open("rb") as src:
-        if path.stat().st_size != 0x05300000:
-            raise ValueError("expected Q1 Pro mtd6 partition")
+        if path.stat().st_size != 0x0D300000:
+            raise ValueError("expected Q1 mtd6 partition")
         for base in range(0, path.stat().st_size, ERASE):
             src.seek(base)
             ec = src.read(64)
@@ -61,15 +65,15 @@ def read_stock(path: Path):
             table[index] = src.read(LEB if vol == 0 else 344)
     if set(layouts) != {0, 1} or layouts[0] != layouts[1]:
         raise ValueError("disagreeing UBI layout records")
-    for i, (count, name) in enumerate([(206, b"rootfs"), (434, b"rootfs_data")]):
+    for i, (count, name) in enumerate([(164, b"rootfs"), (1480, b"rootfs_data")]):
         record = layouts[0][172*i:172*(i+1)]
         if (ucrc(record[:168]) != struct.unpack_from(">I", record, 168)[0]
                 or struct.unpack_from(">IIIBBH", record) != (count, 1, 0, 1, 0, len(name))
                 or record[16:16+len(name)] != name):
             raise ValueError("unsupported UBI volume table")
-    if set(blocks) != set(range(206)):
+    if set(blocks) != set(range(164)):
         raise ValueError("incomplete stock software volume")
-    data = b"".join(blocks[i] for i in range(206))
+    data = b"".join(blocks[i] for i in range(164))
     used = struct.unpack_from("<Q", data, 40)[0]
     raw = data[:used]
     canonical = convert(raw, to_stock=False)

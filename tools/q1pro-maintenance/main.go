@@ -19,8 +19,8 @@ func checkBoard() error {
 		return fmt.Errorf("read board identity: %w", err)
 	}
 	compat := strings.Split(string(tree), "\x00")
-	if !slices.Contains(compat, "oraybox,q1pro") || !slices.Contains(compat, "rockchip,rv1106") {
-		return errors.New("this image requires an Oray Q1 Pro with RV1106")
+	if !slices.Contains(compat, "oraybox,q1") || !slices.Contains(compat, "rockchip,rv1106") {
+		return errors.New("this image requires an Oray Q1 with RV1106")
 	}
 	return nil
 }
@@ -99,7 +99,7 @@ func checkInstallContext() error {
 		return errors.New("this software volume targets the 5.10.160-android kernel")
 	}
 	sku, err := os.ReadFile("/etc/jetkvm-sku")
-	if err != nil || strings.TrimSpace(string(sku)) != "oraybox-q1pro" {
+	if err != nil || strings.TrimSpace(string(sku)) != "oraybox-q1" {
 		return errors.New("the running userspace must be the Q1 JetKVM RAM image")
 	}
 	return checkRAMRoot()

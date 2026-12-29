@@ -9,7 +9,7 @@ mkdir -p /tmp/sysinfo /tmp/state /tmp/lock
 . /lib/functions/preinit.sh
 . /lib/preinit/02_sysinfo
 do_sysinfo_generic || fail preinit
-[ "$(cat /tmp/sysinfo/board_name)" = oraybox,q1pro ] || fail board
+[ "$(cat /tmp/sysinfo/board_name)" = oraybox,q1 ] || fail board
 . /lib/upgrade/common.sh
 . /lib/upgrade/nand.sh
 . /lib/upgrade/platform.sh
@@ -47,7 +47,7 @@ case "$phase" in
     ;;
  factory|verify)
     expect "$boot" "$full_boot" full-factory-boot-partition
-    expect "$(cat /sys/class/ubi/ubi0_0/reserved_ebs)" 206 root-lebs
+    expect "$(cat /sys/class/ubi/ubi0_0/reserved_ebs)" 256 root-lebs
     if [ "$phase" = factory ]; then expect "$soft" "$r3_root" r3-root; else expect "$soft" "$factory_root" restored-root; fi
     mount -t ubifs ubi0:rootfs_data /tmp/state || fail recreated-ubifs
     [ ! -e /tmp/state/factory-sentinel ] && [ ! -e /tmp/state/r3-sentinel ] || fail old-sentinel-present

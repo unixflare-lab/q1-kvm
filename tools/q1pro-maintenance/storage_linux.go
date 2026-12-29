@@ -22,8 +22,8 @@ type storageFacts struct {
 }
 
 var q1StorageFacts = storageFacts{
-	mtdNumber: 6, mtdName: "rootfs", mtdType: "nand", mtdSize: 83 << 20, eraseSize: 131072, writeSize: 2048,
-	rootLEBs: 206, dataLEBs: 434, lebSize: 126976,
+	mtdNumber: 6, mtdName: "rootfs", mtdType: "nand", mtdSize: 211 << 20, eraseSize: 131072, writeSize: 2048,
+	rootLEBs: 256, dataLEBs: 1388, lebSize: 126976,
 }
 
 const softwareVolume = "/sys/class/ubi/ubi0_0"

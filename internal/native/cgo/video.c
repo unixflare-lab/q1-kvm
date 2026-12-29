@@ -698,7 +698,7 @@ static bool has_q1_capture_sku(void)
     if (fgets(sku, sizeof(sku), file))
         sku[strcspn(sku, "\r\n")] = 0;
     fclose(file);
-    return strcmp(sku, "oraybox-q1pro") == 0;
+    return strcmp(sku, "oraybox-q1") == 0;
 }
 
 static MB_POOL create_capture_pool(uint32_t block_bytes, unsigned buf_count)

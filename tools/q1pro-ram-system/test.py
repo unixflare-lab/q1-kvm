@@ -57,7 +57,7 @@ def benchmark_extracted(work, image):
 
 
 def check_http(proc, port, log, auth):
-    if qemu.await_status(proc, port, log) != {"isSetup": False, "sku": "oraybox-q1pro"}:
+    if qemu.await_status(proc, port, log) != {"isSetup": False, "sku": "oraybox-q1"}:
         raise RuntimeError("guest did not present an unconfigured Q1")
     jar = http.cookiejar.CookieJar()
     session = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(jar))
@@ -70,7 +70,7 @@ def check_http(proc, port, log, auth):
                 raise ValueError(f"{path} returned HTTP {response.status}")
             return json.load(response)
 
-    if request("/device/status") != {"isSetup": False, "sku": "oraybox-q1pro"}:
+    if request("/device/status") != {"isSetup": False, "sku": "oraybox-q1"}:
         raise ValueError("fresh RAM state expected")
     if auth:
         password = secrets.token_urlsafe(24)
@@ -129,7 +129,7 @@ def machine(work, kernel, port, bsp):
             qemu.USER_NET + f",hostfwd=tcp:127.0.0.1:{port}-:80", *qemu.NET_CARD]
     dtb = work / ("bsp.dtb" if bsp else "virt.dtb")
     subprocess.run([*base, "-M", f"{model},dumpdtb={dtb}"], check=True, capture_output=True)
-    subprocess.run(["fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1pro", "rockchip,rv1106"], check=True)
+    subprocess.run(["fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1", "rockchip,rv1106"], check=True)
     init = "/init" if bsp else "/qemu-init"
     return [*base, "-M", model, "-dtb", dtb, "-append", f"console=ttyAMA0 rdinit={init} panic=1 mem=216M"]
 

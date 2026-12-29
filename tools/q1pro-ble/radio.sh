@@ -4,7 +4,7 @@ set -eu
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/q1-ble/bus
 umask 077
-[ "$(cat /etc/jetkvm-sku)" = oraybox-q1pro ]
+[ "$(cat /etc/jetkvm-sku)" = oraybox-q1 ]
 run=/run/q1-ble
 mkdir -p "$run/bonds"
 exec 8>"$run/stack.lock"

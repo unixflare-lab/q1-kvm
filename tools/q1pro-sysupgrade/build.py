@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a Q1 Pro Linux sysupgrade USTAR with its original FIT and release SFOO."""
+"""Build an OrayBox Q1 Linux sysupgrade USTAR with its original FIT and release SFOO."""
 import argparse
 import hashlib
 import io
@@ -18,11 +18,11 @@ sys.path.insert(0, str(HERE.parent / "q1pro-image"))
 from stock import LEB, STOCK_SQUASH_SHA256, VOLUME_SIZE, convert, read_stock
 from package import payload_geometry
 
-BOARD = "oraybox,q1pro"
-PROFILE = "oraybox_q1pro"
-TARGET = "rockchip/rv1106_xrk"
-FACTORY_SFOO_SHA256 = "6c012dd89176ad12493e03a0e5d9cbde956abbdaccbe9675a9ee4a88602a04c6"
-FIT_87160A = "10c8b64e02a39dd24b7db65658b71fd182d305fc478dbf0f9134d9aa419ba067"
+BOARD = "oraybox,q1"
+PROFILE = "oraybox_q1"
+TARGET = "rockchip/rv1106"
+FACTORY_SFOO_SHA256 = "34b352422e1c1ce7674d0a498d1c4c33d695771ff5f96bfcd529e97f70c96d93"
+FIT_STOCK = "c83db7300c28a8cc604f51febc73e03d7d6b3718dc8f8800ea4f5db15e4a779e"
 CACHE = Path.home() / ".cache/jetkvm-q1pro"
 
 
@@ -39,7 +39,7 @@ def boot_partition(boot, work, expected_sha256):
         raise ValueError("--boot must be a saved full 4 MiB mtd3-boot.bin")
     data = boot.read_bytes()
     if len(data) != 4 * 1024 * 1024:
-        raise ValueError("expected the complete 4 MiB Q1 Pro boot partition")
+        raise ValueError("expected the complete 4 MiB Q1 boot partition")
     if digest(data) != expected_sha256.lower():
         raise ValueError("boot partition does not match the supplied SHA-256")
     def prop(path, name, kind="s"):
@@ -64,12 +64,12 @@ def boot_partition(boot, work, expected_sha256):
             dtb.write_bytes(section)
             compat = subprocess.check_output(["fdtget", "-t", "s", dtb, "/", "compatible"], text=True).split()
             if not compat or compat[0] != BOARD or "rockchip,rv1106" not in compat:
-                raise ValueError("not a Q1 Pro RV1106 DTB")
+                raise ValueError("not a Q1 RV1106 DTB")
         sizes.append(off + size)
     end = max(sizes)
     padded = (end + 511) // 512 * 512
-    if len(data) < padded or any(data[end:padded]) or digest(data[:padded]) != FIT_87160A:
-        raise ValueError("not the untouched sector-aligned stock 1.0.0_87160a FIT")
+    if len(data) < padded or any(data[end:padded]) or digest(data[:padded]) != FIT_STOCK:
+        raise ValueError("not the untouched sector-aligned stock 1.0.4.0_5c5f9d FIT")
     return data, padded, hashes
 
 
@@ -88,7 +88,7 @@ def add(archive, name, content=None):
 
 def release_payload(release):
     manifest = json.loads((release / "manifest.json").read_bytes())
-    if manifest["sku"] != "oraybox-q1pro" or manifest["stock"] != "1.0.0_87160a" or manifest["kernel"] != "5.10.160-android":
+    if manifest["sku"] != "oraybox-q1" or manifest["stock"] != "1.0.4.0_5c5f9d" or manifest["kernel"] != "5.10.160-android":
         raise ValueError("incompatible release manifest")
     raw = (release / "q1pro-rootfs.sfoo").read_bytes()
     sq = (release / "q1pro-rootfs.squashfs").read_bytes()
@@ -105,12 +105,12 @@ def release_payload(release):
 
 def build(release, boot, factory, output, *, boot_sha256, stock_mtd6=None):
     if not factory.is_file() or digest(factory.read_bytes()) != STOCK_SQUASH_SHA256:
-        raise ValueError("expected the normalized software SquashFS of factory 1.0.0_87160a")
+        raise ValueError("expected the normalized software SquashFS of factory 1.0.4.0_5c5f9d")
     if stock_mtd6 is None:
         raw, system, manifest = release_payload(release)
-        name = f"jetkvm-q1pro-{system}-linux-fullboot-sysupgrade.bin"
+        name = f"jetkvm-q1-{system}-linux-fullboot-sysupgrade.bin"
         revision = manifest["app"]["revision"]
-        dist = "JetKVM Q1 Pro"
+        dist = "JetKVM Q1"
         manifest_name = "fullboot-manifest.json"
     else:
         if not stock_mtd6.is_file():
@@ -119,8 +119,8 @@ def build(release, boot, factory, output, *, boot_sha256, stock_mtd6=None):
         if digest(raw) != FACTORY_SFOO_SHA256:
             raise ValueError("original software volume differs from known stock SFOO")
         payload_geometry(raw)
-        system = revision = "1.0.0_87160a"
-        dist = "Local Q1 Pro factory backup"
+        system = revision = "1.0.4.0_5c5f9d"
+        dist = "Local Q1 factory backup"
         name = "factory-from-backup-linux-fullboot-sysupgrade.bin"
         manifest_name = "factory-from-backup-fullboot-manifest.json"
     metadata = {"metadata_version": "1.1", "compat_version": "1.0", "supported_devices": [BOARD],
@@ -195,7 +195,7 @@ if __name__ == "__main__":
     source = cli.add_mutually_exclusive_group()
     source.add_argument("--release", type=Path, help="Q1 JetKVM release directory (default R3)")
     source.add_argument("--stock-mtd6", type=Path, help="build a private factory recovery file from this saved NAND partition")
-    cli.add_argument("--boot", type=Path, required=True, help="complete 4 MiB mtd3-boot.bin from the target Q1 Pro")
+    cli.add_argument("--boot", type=Path, required=True, help="complete 4 MiB mtd3-boot.bin from the target Q1")
     cli.add_argument("--boot-sha256", required=True, help="SHA-256 from an independent read of the target's boot partition")
     cli.add_argument("--factory-rootfs", type=Path, default=CACHE / "usb-kernel/stock-rootfs.squashfs")
     cli.add_argument("--out", type=Path, help="output directory (for a recovery file, defaults to a private directory next to MTD6)")

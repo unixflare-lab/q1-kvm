@@ -21,5 +21,5 @@ mkdir -p "$build/root/etc"
 qemu-arm -L "$build/root" "$build/test-video" legacy
 printf 'jetkvm-v2\n' > "$build/root/etc/jetkvm-sku"
 qemu-arm -L "$build/root" "$build/test-video" legacy
-printf 'oraybox-q1pro\n' > "$build/root/etc/jetkvm-sku"
+printf 'oraybox-q1\n' > "$build/root/etc/jetkvm-sku"
 qemu-arm -L "$build/root" "$build/test-video" q1

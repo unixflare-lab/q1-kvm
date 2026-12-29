@@ -57,8 +57,8 @@ test_release() {
     . /lib/functions/preinit.sh
     . /lib/preinit/02_sysinfo
     do_sysinfo_generic
-    test "$(cat /tmp/sysinfo/board_name)" = 'oraybox,q1pro' || return 1
-    echo 'Q1TEST: factory preinit detected oraybox,q1pro'
+    test "$(cat /tmp/sysinfo/board_name)" = 'oraybox,q1' || return 1
+    echo 'Q1TEST: factory preinit detected oraybox,q1'
     /usr/libexec/validate_firmware_image /tmp/release.bin >/tmp/result || return 1
     jsonfilter -i /tmp/result -e '@.tests.fwtool_device_match' | grep -qx true || return 1
     jsonfilter -i /tmp/result -e '@.valid' | grep -qx true || return 1

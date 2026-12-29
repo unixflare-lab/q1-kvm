@@ -21,7 +21,7 @@ from build import boot_partition  # noqa: E402
 from stock import LEB, VOLUME_SIZE, STOCK_SQUASH_SHA256, convert  # noqa: E402
 
 BOOT_SIZE = 4 << 20
-ROOT_SIZE = 83 << 20
+ROOT_SIZE = 211 << 20
 
 
 def digest(data):
@@ -38,7 +38,7 @@ def make_images(work, args):
     boot, _, _ = boot_partition(args.stock_boot, work, args.stock_boot_sha256)
     stock = args.stock_squashfs.read_bytes()
     if digest(stock) != STOCK_SQUASH_SHA256:
-        raise ValueError("expected the normalized factory 1.0.0_87160a SquashFS")
+        raise ValueError("expected the normalized factory 1.0.4.0_5c5f9d SquashFS")
     # Round up the read-only virtio volume for the final kernel page read.
     (work / "tools.squashfs").write_bytes(stock.ljust(VOLUME_SIZE, b"\0"))
     # A canary proves the writer really changed the first erase block of the virtual boot partition.
@@ -54,8 +54,8 @@ def make_images(work, args):
         packaged = fixtures / (name + ".bin")
         shutil.copyfile(package, packaged)
         with tarfile.open(packaged, "r:") as archive:
-            kernel = archive.extractfile("sysupgrade-oraybox_q1pro/kernel").read()
-            root = archive.extractfile("sysupgrade-oraybox_q1pro/root").read()
+            kernel = archive.extractfile("sysupgrade-oraybox_q1/kernel").read()
+            root = archive.extractfile("sysupgrade-oraybox_q1/root").read()
         if (
             kernel != boot
             or len(payload) > VOLUME_SIZE
@@ -83,14 +83,14 @@ def make_images(work, args):
         "-e",
         str(LEB),
         "-c",
-        "434",
+        "1388",
         "-o",
         work / "state.ubifs",
     )
     layout = work / "volumes.ini"
     layout.write_text(
         f"[software]\nmode=ubi\nimage=original.bin\nvol_id=0\nvol_type=dynamic\nvol_name=rootfs\nvol_size={VOLUME_SIZE}\n"
-        f"[settings]\nmode=ubi\nimage=state.ubifs\nvol_id=1\nvol_type=dynamic\nvol_name=rootfs_data\nvol_size={434 * LEB}\n"
+        f"[settings]\nmode=ubi\nimage=state.ubifs\nvol_id=1\nvol_type=dynamic\nvol_name=rootfs_data\nvol_size={1388 * LEB}\n"
     )
     run(
         "ubinize",
@@ -191,13 +191,13 @@ def exercise(work, args):
         dtb,
         "/",
         "compatible",
-        "oraybox,q1pro",
+        "oraybox,q1",
         "linux,dummy-virt",
         "rockchip,rv1106",
     )
     bootargs = (
         "console=ttyAMA0 earlycon rdinit=/init loglevel=5 panic=1 root=/dev/ram0 storagemedia=mtd "
-        'block2mtd.block2mtd=/dev/vda,131072 "mtdparts=block2mtd: /dev/vda:4m(boot),83m(rootfs)" ubi.mtd=rootfs,4032'
+        'block2mtd.block2mtd=/dev/vda,131072 "mtdparts=block2mtd: /dev/vda:4m(boot),211m(rootfs)" ubi.mtd=rootfs,4032'
     )
     summary = [
         "ARM QEMU stock Linux installer, no NIC; the only writable disk is a disposable block2mtd image",

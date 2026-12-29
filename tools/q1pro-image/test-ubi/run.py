@@ -112,7 +112,7 @@ poweroff -f
             )
         backing = temp / "virtual-flash.img"
         with backing.open("wb") as f:
-            for _ in range(83):
+            for _ in range(211):
                 f.write(b"\xff" * (1024 * 1024))
         for step, marker in [
             ("update", "Q1TEST interrupted"),

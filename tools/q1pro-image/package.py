@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and verify signed, local Q1 Pro update packages. Host files only."""
+"""Create and verify signed, local OrayBox Q1 update packages. Host files only."""
 
 import argparse
 import hashlib
@@ -16,9 +16,9 @@ from stock import VOLUME_SIZE, convert, read_stock
 
 KIND = {
     "format": 1,
-    "board": "oraybox,q1pro",
+    "board": "oraybox,q1",
     "kernel": "5.10.160-android",
-    "stock_base": "1.0.0_87160a",
+    "stock_base": "1.0.4.0_5c5f9d",
     "partition": "rootfs",
     "ubi_volume": "rootfs",
     "volume_id": 0,
@@ -71,7 +71,7 @@ def pack(directory, key, output):
     digest = hashlib.sha256(payload).hexdigest()
     if (
         digest != record["hashes"]["q1pro-rootfs.sfoo"]
-        or record["sku"] != "oraybox-q1pro"
+        or record["sku"] != "oraybox-q1"
         or record["stock"] != KIND["stock_base"]
         or record["kernel"] != KIND["kernel"]
         or record["volume0_capacity"] != VOLUME_SIZE

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	bundleImageLimit   = 206 * (131072 - 4096)
+	bundleImageLimit   = 256 * (131072 - 4096)
 	bundleArchiveLimit = bundleImageLimit + 32768
 	bundleStreamBufSz  = 64 * 1024
 )
@@ -233,7 +233,7 @@ func parseBundleManifest(data []byte) (bundleManifest, error) {
 	if _, err := decoder.Token(); err != io.EOF {
 		return m, errors.New("trailing data after signed manifest")
 	}
-	if format != 1 || board != "oraybox,q1pro" || kernel != "5.10.160-android" || base != "1.0.0_87160a" ||
+	if format != 1 || board != "oraybox,q1" || kernel != "5.10.160-android" || base != "1.0.4.0_5c5f9d" ||
 		partition != "rootfs" || volume != "rootfs" || volumeID != 0 {
 		return m, errors.New("manifest targets an incompatible format, board, kernel, stock base, or UBI volume")
 	}

@@ -80,14 +80,14 @@ static unsigned int virtual_mtd(void) {
     while (fgets(line, sizeof(line), mtd)) {
         if (sscanf(line, "mtd%u: %x %x %127s", &index, &size, &erase, name) ==
                 4 &&
-            !strcmp(name, "\"q1-virtual-erase\"") && size == 83 * 1024 * 1024 &&
+            !strcmp(name, "\"q1-virtual-erase\"") && size == 211 * 1024 * 1024 &&
             erase == 131072) {
             fclose(mtd);
             return index;
         }
     }
     fprintf(stderr,
-            "Expected temporary 83 MiB test MTD with 128 KiB erase blocks\n");
+            "Expected temporary 211 MiB test MTD with 128 KiB erase blocks\n");
     exit(4);
 }
 int main(int argc, char **argv) {
@@ -107,8 +107,8 @@ int main(int argc, char **argv) {
     int ubi = fd_open("/dev/ubi0", O_RDWR);
     const char *vol = "/dev/ubi0_0", *user = "/dev/ubi0_1";
     if (!strcmp(argv[1], "update")) {
-        create(ubi, 0, 26157056, "rootfs");
-        create(ubi, 1, 434LL * 126976, "rootfs_data");
+        create(ubi, 0, 256LL * 126976, "rootfs");
+        create(ubi, 1, 1388LL * 126976, "rootfs_data");
         transfer("/sentinel", user, 1, 0);
         transfer("/old", vol, 1, 0);
         transfer("/old", vol, 0, 0);

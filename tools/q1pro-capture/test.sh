@@ -59,7 +59,7 @@ grep -q 'Unsupported source timing 1920x1200' "$tmp/err"
 printf '%s\n' 'ok - Q1 1920x1080 and 1600x1200 timings accepted, oversized 1920x1200 refused'
 
 mkdir "$prefix/proc/device-tree"
-printf 'oraybox,q1pro\0rockchip,rv1106\0' > "$prefix/proc/device-tree/compatible"
+printf 'oraybox,q1\0rockchip,rv1106\0' > "$prefix/proc/device-tree/compatible"
 "$sdk/bin/$target-gcc" --sysroot="$sysroot" -Os "$src/test-load.c" -ldl -o "$tmp/load"
 qemu-arm -L "$prefix" "$tmp/load" "$tmp/bin/q1pro-video.so"
 printf '%s\n' 'ok - RV1106 Rockit module and capture entry point load'

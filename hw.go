@@ -93,7 +93,7 @@ func GetDeviceID() string {
 var deviceSKU string
 var deviceSKUOnce sync.Once
 
-const q1ProSKU = "oraybox-q1pro"
+const q1ProSKU = "oraybox-q1"
 
 func isQ1Pro() bool { return GetDeviceSKU() == q1ProSKU }
 

@@ -30,7 +30,7 @@ def browser_test(work):
         processes.enter_context(guest.vm(work, dhcp, "dhcp.log"))
         proc, log = processes.enter_context(guest.vm(work, [*command, "-initrd", initrd], "guest.log"))
         status = guest.await_status(proc, 80, log, host=guest_ip)
-        if status != {"isSetup": False, "sku": "oraybox-q1pro"}:
+        if status != {"isSetup": False, "sku": "oraybox-q1"}:
             raise RuntimeError(f"expected fresh Q1 rootfs, got {status}")
         modules = [guest.HERE.parents[1] / "ui/node_modules"]
         if os.environ.get("NODE_PATH"):

@@ -37,19 +37,19 @@ def make_flash(work, image, *, software_payload=None):
                        user / "dropbear/host_ed25519", capture_output=True, text=True)
     public = next(line.split()[:2] for line in result.stdout.splitlines() if line.startswith("ssh-ed25519 "))
     (work / "known_hosts").write_text("q1-ubi-test " + " ".join(public) + "\n")
-    guest.run("mkfs.ubifs", "-U", "-r", state, "-m", "8", "-e", "126976", "-c", "434", "-o", work / "state.ubifs")
+    guest.run("mkfs.ubifs", "-U", "-r", state, "-m", "8", "-e", "126976", "-c", "1388", "-o", work / "state.ubifs")
     layout = work / "volumes.ini"
     layout.write_text(
         "[software]\nmode=ubi\nimage=software.squashfs\nvol_id=0\nvol_type=dynamic\n"
-        "vol_name=rootfs\nvol_size=26157056\n"
+        "vol_name=rootfs\nvol_size=32505856\n"
         "[settings]\nmode=ubi\nimage=state.ubifs\nvol_id=1\nvol_type=dynamic\n"
-        "vol_name=rootfs_data\nvol_size=55107584\n"
+        "vol_name=rootfs_data\nvol_size=176242688\n"
     )
     (work / "software.squashfs").symlink_to(software_payload or image)
     flash = work / "flash.img"
     guest.run("ubinize", "-o", flash, "-m", "8", "-s", "8", "-O", "4032", "-p", "131072", layout, cwd=work)
     with flash.open("ab") as f:
-        capacity = 83 * 1024 * 1024
+        capacity = 211 * 1024 * 1024
         if f.tell() > capacity:
             raise ValueError("virtual volumes exceed the Q1 partition size")
         while f.tell() < capacity:
@@ -72,7 +72,7 @@ def test(work, kernel, image):
                       f"hostfwd=tcp:127.0.0.1:{ssh_port}-:22", *guest.NET_CARD]
     dtb = work / "virt.dtb"
     guest.run(*base, *net, "-machine", f"virt,gic-version=3,dumpdtb={dtb}", stdout=subprocess.DEVNULL)
-    guest.run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1pro", "rockchip,rv1106")
+    guest.run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1", "rockchip,rv1106")
     cmdline = ("console=ttyAMA0 earlycon=pl011,0x09000000 mem=216M loglevel=6 panic=1 "
                "block2mtd.block2mtd=/dev/vda,131072 ubi.mtd=0,4032 ubi.block=0,0 "
                "root=/dev/ubiblock0_0 rootfstype=squashfs ro")
@@ -81,7 +81,7 @@ def test(work, kernel, image):
     for boot in range(2):
         with guest.vm(work, [*command, *net], f"boot-{boot+1}.log") as (proc, log):
             status = guest.await_status(proc, port, log)
-            if status != {"isSetup": bool(boot), "sku": "oraybox-q1pro"}:
+            if status != {"isSetup": bool(boot), "sku": "oraybox-q1"}:
                 raise RuntimeError(f"unexpected device state at boot {boot+1}: {status}")
             if not boot:
                 guest.request(port, "/device/setup", {"localAuthMode": "password", "password": password})

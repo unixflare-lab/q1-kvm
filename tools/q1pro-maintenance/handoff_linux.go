@@ -57,7 +57,7 @@ func (h handoffMachine) target() (*volumeTarget, error) {
 	if e != nil {
 		return nil, e
 	}
-	if k != h.kernel || sku != "oraybox-q1pro" {
+	if k != h.kernel || sku != "oraybox-q1" {
 		return nil, errors.New("unexpected Q1 OS or kernel")
 	}
 	return discoverStorage(h.storage)

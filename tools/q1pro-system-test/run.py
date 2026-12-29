@@ -188,7 +188,7 @@ def prepare_guest(work, original_image, netdev, reserve_dma_budget=False):
             "-netdev", netdev, *NET_CARD]
     dtb = work / "virt.dtb"
     run(*base, "-M", f"virt,highmem=off,dumpdtb={dtb}", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1pro", "rockchip,rv1106")
+    run("fdtput", "-t", "s", dtb, "/", "compatible", "linux,dummy-virt", "oraybox,q1", "rockchip,rv1106")
     command_line = "console=ttyAMA0 rdinit=/init panic=1 loglevel=4"
     if reserve_dma_budget:
         command_line += " mem=216M"
@@ -224,7 +224,7 @@ def main():
         virt = prepare_boot(work, kernel, image, args.unsquashfs, args.sdk, True)
         with vm(work, [*guest, "-initrd", virt], "guest.log") as (proc, log):
             status = await_status(proc, port, log)
-            if status != {"isSetup": False, "sku": "oraybox-q1pro"}:
+            if status != {"isSetup": False, "sku": "oraybox-q1"}:
                 raise RuntimeError(f"guest did not start with empty userdata: {status}")
             verify_ui(port)
             print(f"Serving the ARM guest on http://127.0.0.1:{port}/", flush=True)
@@ -258,7 +258,7 @@ def main():
                 print("actual /device/setup", reply, flush=True)
                 if not json.loads(request(port, "/device/status"))["isSetup"]:
                     raise RuntimeError("setup did not persist in running guest")
-            if status.get("sku") != "oraybox-q1pro":
+            if status.get("sku") != "oraybox-q1":
                 raise RuntimeError(f"unexpected SKU: {status}")
             deadline = time.monotonic() + 125
             while time.monotonic() < deadline and proc.poll() is None:
