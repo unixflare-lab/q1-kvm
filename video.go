@@ -2,8 +2,8 @@ package kvm
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jetkvm/kvm/internal/native"
@@ -38,8 +38,6 @@ func rpcGetVideoState() (rpcVideoState, error) {
 	return currentVideoState(), nil
 }
 
-var errFixedEDID = errors.New("the Q1 Pro DisplayPort bridge manages its own EDID")
-
 var (
 	hostDisplayAdvertiseLock = sync.Mutex{}
 	hostDisplayAdvertised    bool
@@ -52,6 +50,9 @@ func configuredVideoEDID() string {
 		return edid
 	}
 	if config.EdidString == "" || isInternalDisabledEDID(config.EdidString) {
+		if isQ1Pro() {
+			return q1DefaultEDID
+		}
 		return native.DefaultEDID
 	}
 	return config.EdidString
@@ -68,7 +69,7 @@ func isHostDisplayAdvertised() bool {
 }
 
 func shouldAdvertiseHostDisplayLocked() bool {
-	return isQ1Pro() || !config.HideDisplayWhenIdle || getActiveSessions() > 0 || osServicesDisplayEDID() != ""
+	return !config.HideDisplayWhenIdle || getActiveSessions() > 0 || osServicesDisplayEDID() != ""
 }
 
 func setHostDisplayAdvertised(enabled bool, reason string, force bool) error {
@@ -79,12 +80,6 @@ func setHostDisplayAdvertised(enabled bool, reason string, force bool) error {
 }
 
 func setHostDisplayAdvertisedLocked(enabled bool, reason string, force bool) error {
-	if isQ1Pro() {
-		if !enabled {
-			return errFixedEDID
-		}
-		return nil
-	}
 	if !force && enabled == hostDisplayAdvertised {
 		return nil
 	}
@@ -92,6 +87,14 @@ func setHostDisplayAdvertisedLocked(enabled bool, reason string, force bool) err
 	edid := native.DisabledEDID
 	if enabled {
 		edid = configuredVideoEDID()
+		if isQ1Pro() {
+			// The bridge starts with its own EDID. Writing the same EDID again would
+			// only make the source drop the display on every start.
+			if current, err := nativeInstance.VideoGetEDID(); err == nil && strings.EqualFold(current, edid) {
+				hostDisplayAdvertised = true
+				return nil
+			}
+		}
 	}
 
 	if err := nativeInstance.VideoSetEDID(edid); err != nil {

@@ -691,7 +691,7 @@ static uint32_t legacy_capture_block_bytes(void)
     return 1920 * 1080 * 3;
 }
 
-static bool has_q1_capture_sku(void)
+bool has_q1_capture_sku(void)
 {
     FILE *file = fopen("/etc/jetkvm-sku", "r");
     if (!file)

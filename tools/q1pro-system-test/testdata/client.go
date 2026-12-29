@@ -242,10 +242,10 @@ func verifyRPC(ctx context.Context, rpc *webrtc.DataChannel, replies <-chan rpcR
 	if err := json.Unmarshal(raw, &capabilities); err != nil {
 		return err
 	}
-	if !slices.Contains(capabilities, "fixed_edid") || slices.Contains(capabilities, "custom_edid") {
+	if slices.Contains(capabilities, "fixed_edid") || !slices.Contains(capabilities, "custom_edid") {
 		return fmt.Errorf("unexpected Q1 EDID capabilities: %v", capabilities)
 	}
-	fmt.Fprintln(os.Stdout, "Q1 WebRTC verified fixed_edid and no custom_edid")
+	fmt.Fprintln(os.Stdout, "Q1 WebRTC verified custom_edid and no fixed_edid")
 	if !slices.Contains(capabilities, "storage_download") || !slices.Contains(capabilities, "storage_download_only") {
 		return fmt.Errorf("unexpected storage capabilities without NBD: %v", capabilities)
 	}

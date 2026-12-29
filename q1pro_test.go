@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jetkvm/kvm/internal/native"
 	"github.com/jetkvm/kvm/internal/usbgadget"
 	"github.com/jetkvm/kvm/internal/websecure"
 )
@@ -59,21 +60,57 @@ func TestQ1ProAudioAndNetwork(t *testing.T) {
 	}
 }
 
-func TestQ1ProPreservesBridgeEDID(t *testing.T) {
+type edidRecordingNative struct {
+	native.EmptyNativeInterface
+	current string
+	writes  []string
+}
+
+func (n *edidRecordingNative) VideoGetEDID() (string, error) { return n.current, nil }
+
+func (n *edidRecordingNative) VideoSetEDID(edid string) error {
+	n.writes = append(n.writes, edid)
+	n.current = edid
+	if edid == native.DisabledEDID {
+		n.current = ""
+	}
+	return nil
+}
+
+func TestQ1EDIDSelection(t *testing.T) {
 	useQ1Pro(t)
-	if err := reapplyHostDisplayAdvertisement("test_start"); err != nil {
-		t.Fatal(err)
+	previousNative, previousAdvertised := nativeInstance, hostDisplayAdvertised
+	t.Cleanup(func() { nativeInstance, hostDisplayAdvertised = previousNative, previousAdvertised })
+	bridge := &edidRecordingNative{current: strings.ToLower(q1DefaultEDID)}
+	nativeInstance, hostDisplayAdvertised = bridge, false
+
+	if err := reapplyHostDisplayAdvertisement("test_start"); err != nil || len(bridge.writes) != 0 || !isHostDisplayAdvertised() {
+		t.Fatalf("start rewrote the bridge EDID: %v, %d writes", err, len(bridge.writes))
 	}
-	if _, err := rpcGetEDID(); err != errFixedEDID {
-		t.Fatal("reported a configurable EDID without driver support")
+	presets, _ := rpcGetEDIDPresets()
+	if len(presets) != len(edidPresets)+1 || presets[0].EDID != q1DefaultEDID {
+		t.Fatal("the bridge EDID must be the first preset")
 	}
-	if err := rpcSetEDID(""); err != errFixedEDID || rpcSetHostDisplayIdleMode(true) != errFixedEDID {
-		t.Fatal("accepted a display configuration that cannot be applied")
+	if err := rpcSetEDID(native.DefaultEDID); err != nil || bridge.current != native.DefaultEDID {
+		t.Fatalf("EDID was not applied: %v", err)
+	}
+	config = nil
+	LoadConfig()
+	if configuredVideoEDID() != native.DefaultEDID {
+		t.Fatal("EDID did not survive a config reload")
+	}
+	if err := rpcSetHostDisplayIdleMode(true); err != nil || bridge.writes[len(bridge.writes)-1] != native.DisabledEDID {
+		t.Fatalf("idle display was not hidden: %v", err)
+	}
+	if err := rpcSetHostDisplayIdleMode(false); err != nil || bridge.current != native.DefaultEDID {
+		t.Fatalf("display did not return: %v", err)
+	}
+	if err := rpcSetEDID(""); err != nil || bridge.current != q1DefaultEDID {
+		t.Fatalf("default was not restored: %v", err)
 	}
 	caps, _ := rpcGetDeviceCapabilities()
-	presets, _ := rpcGetEDIDPresets()
-	if !slices.Contains(caps, "fixed_edid") || slices.Contains(caps, "custom_edid") || len(presets) != 0 {
-		t.Fatal("video settings offered unsupported EDID changes")
+	if slices.Contains(caps, "fixed_edid") || !slices.Contains(caps, "custom_edid") {
+		t.Fatal("video settings must offer EDID changes")
 	}
 }
 

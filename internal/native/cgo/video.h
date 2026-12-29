@@ -1,6 +1,8 @@
 #ifndef VIDEO_DAEMON_VIDEO_H
 #define VIDEO_DAEMON_VIDEO_H
 
+#include <stdbool.h>
+
 /**
  * @brief Initialize the video subsystem
  *
@@ -66,5 +68,10 @@ int video_get_codec_type();
  * @brief Request an immediate IDR keyframe from the active encoder.
  */
 void video_request_keyframe();
+
+/**
+ * @brief Report whether this device captures through the Q1 RK628 bridge
+ */
+bool has_q1_capture_sku(void);
 
 #endif //VIDEO_DAEMON_VIDEO_H

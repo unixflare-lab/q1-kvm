@@ -292,9 +292,6 @@ func rpcSetAutoUpdateState(enabled bool) (bool, error) {
 }
 
 func rpcGetEDID() (string, error) {
-	if isQ1Pro() {
-		return "", errFixedEDID
-	}
 	if !isHostDisplayAdvertised() {
 		return configuredVideoEDID(), nil
 	}
@@ -307,9 +304,6 @@ func rpcGetEDID() (string, error) {
 }
 
 func rpcSetEDID(edid string) error {
-	if isQ1Pro() {
-		return errFixedEDID
-	}
 	if isInternalDisabledEDID(edid) {
 		return fmt.Errorf("invalid EDID")
 	}
@@ -342,13 +336,10 @@ type rpcHostDisplayIdleModeResponse struct {
 }
 
 func rpcGetHostDisplayIdleMode() rpcHostDisplayIdleModeResponse {
-	return rpcHostDisplayIdleModeResponse{Enabled: !isQ1Pro() && config.HideDisplayWhenIdle}
+	return rpcHostDisplayIdleModeResponse{Enabled: config.HideDisplayWhenIdle}
 }
 
 func rpcSetHostDisplayIdleMode(enabled bool) error {
-	if isQ1Pro() && enabled {
-		return errFixedEDID
-	}
 	previous := config.HideDisplayWhenIdle
 	if previous == enabled {
 		return nil
@@ -512,7 +503,7 @@ func rpcGetDeviceCapabilities() ([]string, error) {
 		capabilities = append(capabilities, "os_services")
 	}
 	if isQ1Pro() {
-		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "fixed_edid", "manual_hevc", "wireguard", "q1_hardware")
+		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
 		if storageDownloadOnly() {
 			capabilities = append(capabilities, "storage_download_only")
 		}

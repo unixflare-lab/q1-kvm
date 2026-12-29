@@ -278,12 +278,12 @@ def main():
             for line in memory:
                 print(line, flush=True)
             print("WebRTC getVideoState ready=false error=device_unavailable width=0 height=0", flush=True)
-            if b"Q1 WebRTC verified fixed_edid and no custom_edid" not in serial:
+            if b"Q1 WebRTC verified custom_edid and no fixed_edid" not in serial:
                 raise RuntimeError("Q1 EDID capability was not verified")
             storage = re.search(rb"Q1 storage download-only free_bytes=(\d+)", serial)
             if not storage:
                 raise RuntimeError("storage capability or available space was not verified")
-            print("WebRTC reports fixed_edid, download-only storage, free bytes", int(storage[1]), flush=True)
+            print("WebRTC reports custom_edid, download-only storage, free bytes", int(storage[1]), flush=True)
             print("Authenticated developer RPC starts Dropbear and stops its SSH listener", flush=True)
             for path, payload in (("/device", None), ("/auth/login-local", {"password": password + "invalid"})):
                 try:
