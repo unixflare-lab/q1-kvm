@@ -70,7 +70,7 @@ export default function SettingsAudioRoute() {
         <SettingsItem
           title={m.audio_enable_title()}
           badge="Experimental"
-          description={displayPortAudio ? "DisplayPort (USB-C)" : m.audio_enable_description()}
+          description={m.audio_enable_description()}
         >
           <Checkbox
             checked={enabled ?? false}

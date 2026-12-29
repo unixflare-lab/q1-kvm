@@ -17,9 +17,6 @@ import { m } from "@localizations/messages.js";
 interface Q1HardwareStatus {
   cpuTempC?: number;
   cpuUsagePct?: number;
-  voltageMv?: number;
-  currentMa?: number;
-  powerMw?: number;
   memTotalKiB: number;
   memAvailableKiB: number;
   cmaTotalKiB: number;
@@ -29,11 +26,12 @@ interface Q1HardwareStatus {
   storageFreeKiB?: number;
   uptimeSec?: number;
   loadAvg1m?: number;
-  hwRevision?: string;
   ledMode?: string;
-  bridgeFwVer?: string;
-  dpHpdIn?: boolean;
-  pdPower?: boolean;
+  videoReady: boolean;
+  videoError?: string;
+  videoWidth?: number;
+  videoHeight?: number;
+  videoFps?: number;
   usbOtgMode?: string;
   usbState?: string;
   usbSpeed?: string;
@@ -64,7 +62,7 @@ export default function SettingsHardwareRoute() {
   const { setDisplayRotation } = useSettingsStore();
   const [powerSavingEnabled, setPowerSavingEnabled] = useState(false);
   const [q1Status, setQ1Status] = useState<Q1HardwareStatus | null>(null);
-  const [resettingBridge, setResettingBridge] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [ledMode, setLedMode] = useState("normal");
   const [ledModeSaving, setLedModeSaving] = useState(false);
 
@@ -97,29 +95,29 @@ export default function SettingsHardwareRoute() {
     });
   };
 
-  const handleResetDisplayPortBridge = () => {
-    setResettingBridge(true);
+  const handleReconnectDisplay = () => {
+    setReconnecting(true);
     let settled = false;
     const timeout = window.setTimeout(() => {
       if (settled) return;
       settled = true;
-      setResettingBridge(false);
-    }, 6000);
-    send("resetQ1DisplayPortBridge", {}, (resp: JsonRpcResponse) => {
+      setReconnecting(false);
+    }, 10000);
+    send("reconnectQ1Display", {}, (resp: JsonRpcResponse) => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeout);
-      setResettingBridge(false);
+      setReconnecting(false);
       if ("error" in resp) {
         notifications.error(
-          m.q1_hardware_dp_reset_error({
+          m.q1_hardware_reconnect_error({
             error: resp.error.data || resp.error.message || m.unknown_error(),
           }),
         );
         return;
       }
-      notifications.success(m.q1_hardware_dp_reset_success());
-      setTimeout(fetchQ1HardwareStatus, 1000);
+      notifications.success(m.q1_hardware_reconnect_success());
+      setTimeout(fetchQ1HardwareStatus, 3000);
     });
   };
 
@@ -266,33 +264,6 @@ export default function SettingsHardwareRoute() {
                 </div>
               </div>
             )}
-            {q1Status &&
-              (q1Status.voltageMv !== undefined ||
-                q1Status.currentMa !== undefined ||
-                q1Status.powerMw !== undefined) && (
-                <div className="rounded-md border border-slate-800/15 bg-white px-3 py-2.5 dark:border-slate-300/15 dark:bg-slate-900">
-                  <div className="text-xs text-slate-600 dark:text-slate-400">
-                    {m.q1_hardware_power()}
-                  </div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 dark:text-white">
-                    {Math.abs(q1Status.voltageMv ?? 0) < 50 && Math.abs(q1Status.currentMa ?? 0) < 2
-                      ? m.q1_hardware_no_pd_load()
-                      : [
-                          q1Status.voltageMv !== undefined
-                            ? `${(q1Status.voltageMv / 1000).toFixed(2)} V`
-                            : null,
-                          q1Status.currentMa !== undefined
-                            ? `${q1Status.currentMa.toFixed(0)} mA`
-                            : null,
-                          q1Status.powerMw !== undefined
-                            ? `${(q1Status.powerMw / 1000).toFixed(2)} W`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                  </div>
-                </div>
-              )}
             {q1Status && q1Status.memTotalKiB > 0 && (
               <div className="rounded-md border border-slate-800/15 bg-white px-3 py-2.5 dark:border-slate-300/15 dark:bg-slate-900">
                 <div className="text-xs text-slate-600 dark:text-slate-400">
@@ -335,7 +306,6 @@ export default function SettingsHardwareRoute() {
                     q1Status.cpuUsagePct !== undefined
                       ? `CPU ${q1Status.cpuUsagePct.toFixed(1)}%`
                       : null,
-                    q1Status.hwRevision ?? null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -354,6 +324,20 @@ export default function SettingsHardwareRoute() {
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                </div>
+              </div>
+            )}
+            {q1Status && (
+              <div className="rounded-md border border-slate-800/15 bg-white px-3 py-2.5 dark:border-slate-300/15 dark:bg-slate-900">
+                <div className="text-xs text-slate-600 dark:text-slate-400">
+                  {m.q1_hardware_hdmi_input()}
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                  {q1Status.videoReady
+                    ? `${q1Status.videoWidth}x${q1Status.videoHeight} · ${(q1Status.videoFps ?? 0).toFixed(0)} Hz`
+                    : q1Status.videoError === "out_of_range"
+                      ? m.q1_hardware_hdmi_unsupported()
+                      : m.q1_hardware_hdmi_no_signal()}
                 </div>
               </div>
             )}
@@ -383,29 +367,6 @@ export default function SettingsHardwareRoute() {
                 </div>
               </div>
             )}
-            {q1Status &&
-              (q1Status.bridgeFwVer ||
-                q1Status.dpHpdIn !== undefined ||
-                q1Status.pdPower !== undefined) && (
-                <div className="rounded-md border border-slate-800/15 bg-white px-3 py-2.5 dark:border-slate-300/15 dark:bg-slate-900">
-                  <div className="text-xs text-slate-600 dark:text-slate-400">
-                    {m.q1_hardware_dp_hpd()} / {m.q1_hardware_bridge_fw()}
-                  </div>
-                  <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900 dark:text-white">
-                    {[
-                      q1Status.dpHpdIn !== undefined
-                        ? `HPD: ${q1Status.dpHpdIn ? m.q1_hardware_signal_active() : m.q1_hardware_signal_inactive()}`
-                        : null,
-                      q1Status.pdPower !== undefined
-                        ? `PD: ${q1Status.pdPower ? m.q1_hardware_signal_active() : m.q1_hardware_signal_inactive()}`
-                        : null,
-                      q1Status.bridgeFwVer ? `FW ${q1Status.bridgeFwVer}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                </div>
-              )}
           </div>
           <SettingsItem
             title={m.q1_hardware_led_mode_title()}
@@ -426,18 +387,18 @@ export default function SettingsHardwareRoute() {
           </SettingsItem>
           <div className="flex items-center justify-between gap-x-4">
             <SettingsItem
-              title={m.q1_hardware_dp_reset_title()}
-              description={m.q1_hardware_dp_reset_description()}
+              title={m.q1_hardware_reconnect_title()}
+              description={m.q1_hardware_reconnect_description()}
             />
             <div className="shrink-0">
               <Button
                 size="SM"
                 theme="light"
-                disabled={resettingBridge}
+                disabled={reconnecting}
                 text={
-                  resettingBridge ? m.q1_hardware_dp_resetting() : m.q1_hardware_dp_reset_button()
+                  reconnecting ? m.q1_hardware_reconnecting() : m.q1_hardware_reconnect_button()
                 }
-                onClick={handleResetDisplayPortBridge}
+                onClick={handleReconnectDisplay}
               />
             </div>
           </div>

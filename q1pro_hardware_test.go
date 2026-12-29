@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jetkvm/kvm/internal/native"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -26,33 +27,23 @@ func writeFixtureFile(t *testing.T, root string, rel string, content string) {
 	}
 }
 
-func TestQ1ProHardwareTelemetryAndBridgeReset(t *testing.T) {
+func TestQ1HardwareTelemetryAndDisplayReconnect(t *testing.T) {
 	useQ1Pro(t)
 	oldSys, oldProc := q1SysRoot, q1ProcRoot
-	oldResetAt := q1LastDPBridgeResetAt
+	oldReconnectAt, oldNative, oldAdvertised, oldVideo := q1DisplayReconnectAt, nativeInstance, hostDisplayAdvertised, lastVideoState
 	t.Cleanup(func() {
 		q1SysRoot, q1ProcRoot = oldSys, oldProc
-		q1LastDPBridgeResetAt = oldResetAt
+		q1DisplayReconnectAt, nativeInstance, hostDisplayAdvertised, lastVideoState = oldReconnectAt, oldNative, oldAdvertised, oldVideo
 	})
 
 	sysRoot := t.TempDir()
 	procRoot := t.TempDir()
 	q1SysRoot = sysRoot
 	q1ProcRoot = procRoot
-	q1LastDPBridgeResetAt = time.Time{}
+	q1DisplayReconnectAt = time.Time{}
+	lastVideoState = native.VideoState{Ready: true, Width: 1920, Height: 1080, FramePerSecond: 59.94}
 
 	writeFixtureFile(t, sysRoot, "class/thermal/thermal_zone0/temp", "46386\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/name", "ina226\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_voltage1_raw", "4000\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_voltage1_scale", "1.250000000\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_current3_raw", "1600\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_current3_scale", "0.250000000\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_power2_raw", "320\n")
-	writeFixtureFile(t, sysRoot, "bus/iio/devices/iio:device0/in_power2_scale", "6.250000000\n")
-	writeFixtureFile(t, sysRoot, "class/lt7911d/lt7911d/fw_ver", "00000005\n")
-	writeFixtureFile(t, sysRoot, "class/lt7911d/lt7911d/reset", "0\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/dp_hpd_in/value", "1\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/pd_power/value", "1\n")
 	writeFixtureFile(t, sysRoot, "devices/platform/ff3e0000.usb2-phy/otg_mode", "peripheral\n")
 	writeFixtureFile(t, sysRoot, "class/udc/ffb00000.usb/state", "configured\n")
 	writeFixtureFile(t, sysRoot, "class/udc/ffb00000.usb/current_speed", "high-speed\n")
@@ -65,53 +56,36 @@ func TestQ1ProHardwareTelemetryAndBridgeReset(t *testing.T) {
 	if st.CPUTempC == nil || *st.CPUTempC != 46.4 {
 		t.Fatalf("CPUTempC = %v, want 46.4", st.CPUTempC)
 	}
-	if st.VoltageMv == nil || *st.VoltageMv != 5000.0 {
-		t.Fatalf("VoltageMv = %v, want 5000.0", st.VoltageMv)
-	}
-	if st.CurrentMa == nil || *st.CurrentMa != 400.0 {
-		t.Fatalf("CurrentMa = %v, want 400.0", st.CurrentMa)
-	}
-	if st.PowerMw == nil || *st.PowerMw != 2000.0 {
-		t.Fatalf("PowerMw = %v, want 2000.0", st.PowerMw)
-	}
 	if st.MemTotalKiB != 251352 || st.MemAvailableKiB != 192896 || st.CmaTotalKiB != 40960 || st.CmaFreeKiB != 22800 {
 		t.Fatalf("unexpected memory stats: %+v", st)
 	}
-	if st.BridgeFwVer != "00000005" || st.DPHpdIn == nil || !*st.DPHpdIn || st.PDPower == nil || !*st.PDPower {
-		t.Fatalf("unexpected bridge/gpio stats: %+v", st)
+	if !st.VideoReady || st.VideoWidth != 1920 || st.VideoHeight != 1080 || st.VideoFPS != 59.9 {
+		t.Fatalf("unexpected HDMI input: %+v", st)
 	}
 	if st.USBOtgMode != "peripheral" || st.USBState != "configured" || st.USBSpeed != "high-speed" {
 		t.Fatalf("unexpected USB stats: %+v", st)
 	}
 
-	if err := rpcResetQ1DisplayPortBridge(); err != nil {
+	// The same EDID must reach the bridge again, and only once within the cooldown.
+	bridge := &edidRecordingNative{current: q1DefaultEDID}
+	nativeInstance = bridge
+	if err := rpcReconnectQ1Display(); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(sysRoot, "class/lt7911d/lt7911d/reset"))
-	if err != nil || string(b) != "1\n" {
-		t.Fatalf("reset file = %q, err = %v", string(b), err)
+	if err := rpcReconnectQ1Display(); err == nil {
+		t.Fatal("expected cooldown rejection on immediate second reconnect")
 	}
-	// Cooldown blocks rapid repeated resets.
-	if err := rpcResetQ1DisplayPortBridge(); err == nil {
-		t.Fatal("expected cooldown rejection on immediate second reset")
+	if len(bridge.writes) != 1 || bridge.writes[0] != q1DefaultEDID || !isHostDisplayAdvertised() {
+		t.Fatalf("unexpected EDID writes: %v", bridge.writes)
 	}
 
-	// Verify firmware version cache refreshes after a bridge reset and stays cached across polls.
-	writeFixtureFile(t, sysRoot, "class/lt7911d/lt7911d/fw_ver", "00000006\n")
-	stAfterReset, err := rpcGetQ1HardwareStatus()
+	lastVideoState = native.VideoState{Error: "no_signal", Width: 1920, Height: 1080}
+	st, err = rpcGetQ1HardwareStatus()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stAfterReset.BridgeFwVer != "00000006" {
-		t.Fatalf("BridgeFwVer after reset = %q, want 00000006", stAfterReset.BridgeFwVer)
-	}
-	writeFixtureFile(t, sysRoot, "class/lt7911d/lt7911d/fw_ver", "00000007\n")
-	stCached, err := rpcGetQ1HardwareStatus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stCached.BridgeFwVer != "00000006" {
-		t.Fatalf("expected cached BridgeFwVer 00000006 to avoid unlocked I2C polling, got %q", stCached.BridgeFwVer)
+	if st.VideoReady || st.VideoError != "no_signal" || st.VideoWidth != 0 {
+		t.Fatalf("unexpected HDMI input without a source: %+v", st)
 	}
 }
 
@@ -137,9 +111,6 @@ func TestQ1ProLedModeExtendedTelemetryAndMetrics(t *testing.T) {
 	writeFixtureFile(t, procRoot, "uptime", "1234.56 1000.00\n")
 	writeFixtureFile(t, procRoot, "loadavg", "0.42 0.30 0.25 1/90 456\n")
 	writeFixtureFile(t, sysRoot, "class/thermal/thermal_zone0/temp", "38500\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in0/value", "1\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in1/value", "0\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/hw_ver_in2/value", "1\n")
 	for _, gpio := range []string{"gpio66", "gpio67", "gpio68"} {
 		writeFixtureFile(t, sysRoot, "class/gpio/"+gpio+"/value", "0\n")
 	}
@@ -205,8 +176,8 @@ func TestQ1ProLedModeExtendedTelemetryAndMetrics(t *testing.T) {
 	if st2.CPUUsagePct == nil || *st2.CPUUsagePct != 5.0 {
 		t.Fatalf("expected delta CPUUsagePct=5.0, got %+v", st2.CPUUsagePct)
 	}
-	if st.StorageTotalKiB == 0 || st.HWRevision != "rev-5" || st.LEDMode != Q1LedModeOff {
-		t.Fatalf("unexpected storage/hwrev/led: %+v", st)
+	if st.StorageTotalKiB == 0 || st.LEDMode != Q1LedModeOff {
+		t.Fatalf("unexpected storage/led: %+v", st)
 	}
 	if st.AudioInputRateHz != 44100 || !st.AudioResampling {
 		t.Fatalf("unexpected audio telemetry: %+v", st)

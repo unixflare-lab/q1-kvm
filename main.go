@@ -84,12 +84,6 @@ func Main() {
 	setProcTitle("initUsbGadget")
 	initUsbGadget()
 
-	if isQ1Pro() {
-		// Cache LT7911D bridge firmware version before video capture opens the
-		// subdev so telemetry never races the driver's unlocked I2C register read.
-		_ = readQ1BridgeFwVer(q1SysRoot)
-	}
-
 	setProcTitle("initNative")
 	initNative(systemVersionLocal, appVersionLocal)
 	initDisplay()

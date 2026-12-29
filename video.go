@@ -110,6 +110,20 @@ func setHostDisplayAdvertisedLocked(enabled bool, reason string, force bool) err
 	return nil
 }
 
+// reconnectHostDisplay writes the configured EDID again even if it is unchanged.
+// On Q1 the native layer hides the display for two seconds around that write.
+func reconnectHostDisplay(reason string) error {
+	hostDisplayAdvertiseLock.Lock()
+	defer hostDisplayAdvertiseLock.Unlock()
+
+	if err := nativeInstance.VideoSetEDID(configuredVideoEDID()); err != nil {
+		return err
+	}
+	hostDisplayAdvertised = true
+	nativeLogger.Info().Str("reason", reason).Msg("host display reconnected")
+	return nil
+}
+
 // hostDisplayChangeHPDLow is how long HPD stays low when the target gets
 // another display. Some sources ignore a shorter pulse and keep the old
 // display: a Mac powers its DP-to-HDMI converter off only 300 ms after HPD

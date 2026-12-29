@@ -372,7 +372,6 @@ func TestQ1QuickTelemetryAndDPHostHint(t *testing.T) {
 
 	writeFixtureFile(t, sysRoot, "class/thermal/thermal_zone0/temp", "41200\n")
 	writeFixtureFile(t, procRoot, "stat", "cpu  50 0 50 900 0 0 0 0 0 0\n")
-	writeFixtureFile(t, sysRoot, "class/gpio/dp_hpd_in/value", "1\n")
 
 	qt, err := rpcGetQ1QuickTelemetry()
 	if err != nil {
@@ -380,12 +379,5 @@ func TestQ1QuickTelemetryAndDPHostHint(t *testing.T) {
 	}
 	if qt.CPUTempC == nil || *qt.CPUTempC != 41.2 || qt.CPUUsagePct == nil || *qt.CPUUsagePct != 10.0 {
 		t.Fatalf("unexpected quick telemetry: %+v", qt)
-	}
-	if !isQ1DPHostAttached() {
-		t.Fatal("expected isQ1DPHostAttached=true when dp_hpd_in=1")
-	}
-	writeFixtureFile(t, sysRoot, "class/gpio/dp_hpd_in/value", "0\n")
-	if isQ1DPHostAttached() {
-		t.Fatal("expected isQ1DPHostAttached=false when dp_hpd_in=0")
 	}
 }

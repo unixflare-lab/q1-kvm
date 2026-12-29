@@ -16,15 +16,12 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Q1HardwareStatus exposes board-level telemetry from the OrayBox Q1 Pro PCB
-// (RV1106 thermal sensor, TI INA226 USB-C power monitor, CMA/RAM/storage,
-// LT7911D DisplayPort bridge, DWC3/USB2-PHY, Wi-Fi RSSI, audio clock, and LED mode).
+// Q1HardwareStatus exposes board-level telemetry from the OrayBox Q1 board
+// (RV1106 thermal sensor, CMA/RAM/storage, HDMI input, DWC3/USB2-PHY, Wi-Fi RSSI,
+// audio clock, and LED mode).
 type Q1HardwareStatus struct {
 	CPUTempC         *float64 `json:"cpuTempC,omitempty"`
 	CPUUsagePct      *float64 `json:"cpuUsagePct,omitempty"`
-	VoltageMv        *float64 `json:"voltageMv,omitempty"`
-	CurrentMa        *float64 `json:"currentMa,omitempty"`
-	PowerMw          *float64 `json:"powerMw,omitempty"`
 	MemTotalKiB      uint64   `json:"memTotalKiB"`
 	MemAvailableKiB  uint64   `json:"memAvailableKiB"`
 	CmaTotalKiB      uint64   `json:"cmaTotalKiB"`
@@ -34,11 +31,12 @@ type Q1HardwareStatus struct {
 	StorageFreeKiB   uint64   `json:"storageFreeKiB,omitempty"`
 	UptimeSec        uint64   `json:"uptimeSec,omitempty"`
 	LoadAvg1m        *float64 `json:"loadAvg1m,omitempty"`
-	HWRevision       string   `json:"hwRevision,omitempty"`
 	LEDMode          string   `json:"ledMode,omitempty"`
-	BridgeFwVer      string   `json:"bridgeFwVer,omitempty"`
-	DPHpdIn          *bool    `json:"dpHpdIn,omitempty"`
-	PDPower          *bool    `json:"pdPower,omitempty"`
+	VideoReady       bool     `json:"videoReady"`
+	VideoError       string   `json:"videoError,omitempty"`
+	VideoWidth       int      `json:"videoWidth,omitempty"`
+	VideoHeight      int      `json:"videoHeight,omitempty"`
+	VideoFPS         float64  `json:"videoFps,omitempty"`
 	USBOtgMode       string   `json:"usbOtgMode,omitempty"`
 	USBState         string   `json:"usbState,omitempty"`
 	USBSpeed         string   `json:"usbSpeed,omitempty"`
@@ -56,21 +54,13 @@ const (
 )
 
 var (
-	q1SysRoot             = "/sys"
-	q1ProcRoot            = "/proc"
-	q1StoragePath         = "/userdata"
-	q1LedModeStatePath    = "/run/q1-led-mode"
-	q1DPBridgeResetLock   sync.Mutex
-	q1LastDPBridgeResetAt time.Time
-	q1MetricsRegistered   sync.Once
-
-	// Stock lt7911d fw_ver_show toggles I2C register 0x80ee without holding the
-	// driver's confctl_mutex, so cache the firmware version per sysroot instead
-	// of poking the LT7911D I2C bus on every telemetry poll.
-	q1BridgeFwMu      sync.Mutex
-	q1BridgeFwSysRoot string
-	q1BridgeFwCached  bool
-	q1BridgeFwVer     string
+	q1SysRoot            = "/sys"
+	q1ProcRoot           = "/proc"
+	q1StoragePath        = "/userdata"
+	q1LedModeStatePath   = "/run/q1-led-mode"
+	q1DisplayReconnectMu sync.Mutex
+	q1DisplayReconnectAt time.Time
+	q1MetricsRegistered  sync.Once
 
 	// Previous /proc/stat CPU jiffies per procRoot so cpuUsagePct reflects
 	// real recent CPU utilization instead of RV1106's inflated /proc/loadavg
@@ -89,7 +79,8 @@ var (
 // callers (InfoBar, Settings, /metrics) poll back-to-back.
 const q1CPUStatMinDeltaJiffies = 50
 
-const q1DPBridgeResetCooldown = 3 * time.Second
+// A source needs a few seconds to set up the display again.
+const q1DisplayReconnectCooldown = 10 * time.Second
 
 func normalizeQ1LedMode(mode string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
@@ -275,87 +266,6 @@ func readQ1Storage(storagePath string, st *Q1HardwareStatus) {
 	st.StorageFreeKiB = (fs.Bavail * bsize) / 1024
 }
 
-func readQ1HWRevision(sysRoot string) string {
-	var bits int
-	found := false
-	for i, name := range []string{"hw_ver_in0", "hw_ver_in1", "hw_ver_in2"} {
-		if v := readGPIOBool(sysRoot, name); v != nil {
-			found = true
-			if *v {
-				bits |= 1 << i
-			}
-		}
-	}
-	if !found {
-		return ""
-	}
-	return fmt.Sprintf("rev-%d", bits)
-}
-
-func readQ1INA226(sysRoot string, st *Q1HardwareStatus) {
-	devices, err := filepath.Glob(filepath.Join(sysRoot, "bus", "iio", "devices", "iio:device*"))
-	if err != nil {
-		return
-	}
-	for _, dev := range devices {
-		name, ok := readTrimmedFile(filepath.Join(dev, "name"))
-		if !ok || !strings.HasPrefix(strings.ToLower(name), "ina226") {
-			continue
-		}
-		if raw, ok := readFloatFile(filepath.Join(dev, "in_voltage1_raw")); ok {
-			if scale, ok := readFloatFile(filepath.Join(dev, "in_voltage1_scale")); ok {
-				v := round1(raw * scale)
-				st.VoltageMv = &v
-			}
-		}
-		if raw, ok := readFloatFile(filepath.Join(dev, "in_current3_raw")); ok {
-			if scale, ok := readFloatFile(filepath.Join(dev, "in_current3_scale")); ok {
-				v := round1(raw * scale)
-				st.CurrentMa = &v
-			}
-		}
-		if raw, ok := readFloatFile(filepath.Join(dev, "in_power2_raw")); ok {
-			if scale, ok := readFloatFile(filepath.Join(dev, "in_power2_scale")); ok {
-				v := round1(raw * scale)
-				st.PowerMw = &v
-			}
-		}
-		return
-	}
-}
-
-func readGPIOBool(sysRoot, name string) *bool {
-	s, ok := readTrimmedFile(filepath.Join(sysRoot, "class", "gpio", name, "value"))
-	if !ok {
-		return nil
-	}
-	v := s == "1"
-	return &v
-}
-
-func readQ1BridgeFwVer(sysRoot string) string {
-	q1BridgeFwMu.Lock()
-	defer q1BridgeFwMu.Unlock()
-	if q1BridgeFwCached && q1BridgeFwSysRoot == sysRoot {
-		return q1BridgeFwVer
-	}
-	fw, ok := readTrimmedFile(filepath.Join(sysRoot, "class", "lt7911d", "lt7911d", "fw_ver"))
-	if ok && fw != "" {
-		q1BridgeFwSysRoot = sysRoot
-		q1BridgeFwVer = fw
-		q1BridgeFwCached = true
-	}
-	return fw
-}
-
-func invalidateQ1BridgeFwVer() {
-	q1BridgeFwMu.Lock()
-	q1BridgeFwCached = false
-	q1BridgeFwVer = ""
-	q1BridgeFwSysRoot = ""
-	q1BridgeFwMu.Unlock()
-}
-
 func currentQ1LedMode() string {
 	if config != nil {
 		if m, err := normalizeQ1LedMode(config.Q1LedMode); err == nil {
@@ -406,14 +316,14 @@ func applyQ1LedMode(mode string) error {
 
 func rpcGetQ1LedMode() (string, error) {
 	if !isQ1Pro() {
-		return "", errors.New("LED mode control is only available on Q1 Pro")
+		return "", errors.New("LED mode control is only available on Q1")
 	}
 	return currentQ1LedMode(), nil
 }
 
 func rpcSetQ1LedMode(mode string) error {
 	if !isQ1Pro() {
-		return errors.New("LED mode control is only available on Q1 Pro")
+		return errors.New("LED mode control is only available on Q1")
 	}
 	normalized, err := normalizeQ1LedMode(mode)
 	if err != nil {
@@ -436,20 +346,20 @@ func readQ1HardwareStatus(sysRoot, procRoot string) Q1HardwareStatus {
 		tempC := round1(milliC / 1000.0)
 		st.CPUTempC = &tempC
 	}
-	readQ1INA226(sysRoot, &st)
 	readQ1Meminfo(procRoot, &st)
 	readQ1UptimeAndLoad(procRoot, &st)
 	st.CPUUsagePct = readQ1CPUUsage(procRoot)
 	readQ1Storage(q1StoragePath, &st)
 
-	st.HWRevision = readQ1HWRevision(sysRoot)
 	st.LEDMode = currentQ1LedMode()
 
-	if fw := readQ1BridgeFwVer(sysRoot); fw != "" {
-		st.BridgeFwVer = fw
+	video := lastVideoState
+	st.VideoReady = video.Ready
+	st.VideoError = video.Error
+	if video.Ready {
+		st.VideoWidth, st.VideoHeight = video.Width, video.Height
+		st.VideoFPS = round1(video.FramePerSecond)
 	}
-	st.DPHpdIn = readGPIOBool(sysRoot, "dp_hpd_in")
-	st.PDPower = readGPIOBool(sysRoot, "pd_power")
 
 	if mode, ok := readTrimmedFile(filepath.Join(sysRoot, "devices", "platform", "ff3e0000.usb2-phy", "otg_mode")); ok {
 		st.USBOtgMode = mode
@@ -489,7 +399,7 @@ type Q1QuickTelemetry struct {
 
 func rpcGetQ1QuickTelemetry() (Q1QuickTelemetry, error) {
 	if !isQ1Pro() {
-		return Q1QuickTelemetry{}, errors.New("Q1 quick telemetry is only available on Q1 Pro")
+		return Q1QuickTelemetry{}, errors.New("Q1 quick telemetry is only available on Q1")
 	}
 	var qt Q1QuickTelemetry
 	if milliC, ok := readFloatFile(filepath.Join(q1SysRoot, "class", "thermal", "thermal_zone0", "temp")); ok {
@@ -500,39 +410,29 @@ func rpcGetQ1QuickTelemetry() (Q1QuickTelemetry, error) {
 	return qt, nil
 }
 
-func isQ1DPHostAttached() bool {
-	if !isQ1Pro() {
-		return false
-	}
-	v := readGPIOBool(q1SysRoot, "dp_hpd_in")
-	return v != nil && *v
-}
-
 func rpcGetQ1HardwareStatus() (Q1HardwareStatus, error) {
 	if !isQ1Pro() {
-		return Q1HardwareStatus{}, errors.New("Q1 hardware status is only available on Q1 Pro")
+		return Q1HardwareStatus{}, errors.New("Q1 hardware status is only available on Q1")
 	}
 	return readQ1HardwareStatus(q1SysRoot, q1ProcRoot), nil
 }
 
-func rpcResetQ1DisplayPortBridge() error {
+// rpcReconnectQ1Display makes the Q1 look unplugged to the source for two seconds.
+// The source then sets up the display again and the bridge detects the signal anew.
+func rpcReconnectQ1Display() error {
 	if !isQ1Pro() {
-		return errors.New("DisplayPort bridge reset is only available on Q1 Pro")
+		return errors.New("display reconnect is only available on Q1")
 	}
 
-	q1DPBridgeResetLock.Lock()
-	defer q1DPBridgeResetLock.Unlock()
-	if !q1LastDPBridgeResetAt.IsZero() && time.Since(q1LastDPBridgeResetAt) < q1DPBridgeResetCooldown {
-		return errors.New("DisplayPort bridge was reset recently; wait a few seconds")
+	q1DisplayReconnectMu.Lock()
+	defer q1DisplayReconnectMu.Unlock()
+	if !q1DisplayReconnectAt.IsZero() && time.Since(q1DisplayReconnectAt) < q1DisplayReconnectCooldown {
+		return errors.New("the display was reconnected recently; wait a few seconds")
 	}
-
-	resetPath := filepath.Join(q1SysRoot, "class", "lt7911d", "lt7911d", "reset")
-	if err := os.WriteFile(resetPath, []byte("1\n"), 0200); err != nil {
-		return fmt.Errorf("failed to reset LT7911D bridge: %w", err)
+	if err := reconnectHostDisplay("user_request"); err != nil {
+		return fmt.Errorf("failed to reconnect the display: %w", err)
 	}
-	q1LastDPBridgeResetAt = time.Now()
-	invalidateQ1BridgeFwVer()
-	logger.Info().Msg("LT7911D DisplayPort bridge hardware reset triggered")
+	q1DisplayReconnectAt = time.Now()
 	return nil
 }
 

@@ -1796,7 +1796,7 @@ var rpcHandlers = map[string]RPCHandler{
 	"setQ1WireGuard":             {Func: rpcSetQ1WireGuard, Params: []string{"settings"}},
 	"getQ1HardwareStatus":        {Func: rpcGetQ1HardwareStatus},
 	"getQ1QuickTelemetry":        {Func: rpcGetQ1QuickTelemetry},
-	"resetQ1DisplayPortBridge":   {Func: rpcResetQ1DisplayPortBridge},
+	"reconnectQ1Display":         {Func: rpcReconnectQ1Display},
 	"getQ1LedMode":               {Func: rpcGetQ1LedMode},
 	"setQ1LedMode":               {Func: rpcSetQ1LedMode, Params: []string{"mode"}},
 	"requestVideoKeyframe":       {Func: rpcRequestVideoKeyframe},
