@@ -4,7 +4,7 @@ These tests boot the built JetKVM rootfs, check first-run setup and verify that 
 
 ## Requirements
 
-Use QEMU AArch32, ARM buildkit v0.2.8, SquashFS tools with XZ support, fakeroot, bsdtar, GNU cpio and gzip. The test downloads and checks the pinned Alpine ARMv7 package `linux-virt-6.12.117-r0.apk` and extracts the guest kernel and modules from it. The optional `--reserve-dma-budget` test models 216 MiB of memory after the board's DMA reservation. It cannot measure physical Rockchip encoder or DMA behavior.
+Use QEMU AArch32, ARM buildkit v0.2.8, SquashFS tools with XZ support, fakeroot, bsdtar, GNU cpio and gzip. The test downloads and checks the pinned Alpine ARMv7 package `linux-virt-6.12.123-r0.apk` and extracts the guest kernel and modules from it. The optional `--reserve-dma-budget` test models 216 MiB of memory after the board's DMA reservation. It cannot measure physical Rockchip encoder or DMA behavior.
 
 ~~~sh
 python3 tools/q1pro-system-test/run.py --image bin/q1pro-image/q1pro-rootfs.squashfs

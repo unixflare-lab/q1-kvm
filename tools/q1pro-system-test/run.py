@@ -20,9 +20,9 @@ import urllib.request
 
 HERE = Path(__file__).resolve().parent
 CACHE = Path.home() / ".cache/jetkvm-q1pro"
-VERSION = "6.12.117-0-virt"
-ALPINE = "linux-virt-6.12.117-r0.apk"
-APK_SHA256 = "647e1c0ccaf79e270cacfa78ade4cbc1d355e324ca63b0c0e8ab0d2fea913349"
+VERSION = "6.12.123-0-virt"
+ALPINE = "linux-virt-6.12.123-r0.apk"
+APK_SHA256 = "f2d1c48b31657bd9867145e4624c6cceee849f25c9baaaa9fed4d0e9f5bcab92"
 USER_NET = "user,id=net0,restrict=on"
 NET_CARD = ["-device", "virtio-net-device,netdev=net0,mac=52:54:00:41:52:61"]
 
