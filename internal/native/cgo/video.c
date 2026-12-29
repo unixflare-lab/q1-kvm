@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <rk_mpi_mb.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <linux/videodev2.h>
 #include <linux/v4l2-subdev.h>
 #include <sys/ioctl.h>
@@ -1716,6 +1717,12 @@ void video_restart_streaming()
 // is attached. Its pad format is 0x0 in that state, so use that to tell them apart.
 static bool q1_bridge_has_signal(int fd)
 {
+    // Check the source's 5 V line first. Reading the pad format without a signal
+    // makes the driver write a kernel log line every time.
+    struct v4l2_control power = {.id = V4L2_CID_DV_RX_POWER_PRESENT};
+    if (ioctl(fd, VIDIOC_G_CTRL, &power) == 0 && power.value == 0)
+        return false;
+
     struct v4l2_subdev_format fmt;
     memset(&fmt, 0, sizeof(fmt));
     fmt.which = V4L2_SUBDEV_FORMAT_ACTIVE;
@@ -1725,6 +1732,22 @@ static bool q1_bridge_has_signal(int fd)
         return true;
     }
     return fmt.format.width != 0 && fmt.format.height != 0;
+}
+
+// The RK628 driver does not raise SOURCE_CHANGE when the source is unplugged, or
+// when it returns in the same mode. Wait for an event or a change of signal state.
+static bool q1_wait_for_event_or_signal_change(int fd, bool had_signal)
+{
+    while (!should_exit)
+    {
+        struct pollfd pfd = {.fd = fd, .events = POLLPRI};
+        int ready = poll(&pfd, 1, had_signal ? 1000 : 2000);
+        if (ready > 0 || (ready < 0 && errno != EINTR))
+            return true;
+        if (q1_bridge_has_signal(fd) != had_signal)
+            return false;
+    }
+    return false;
 }
 
 void *run_detect_format(void *arg)
@@ -1745,6 +1768,7 @@ void *run_detect_format(void *arg)
     {
         ensure_sleep_mode_disabled();
 
+        bool bridge_signal = false;
         memset(&dv_timings, 0, sizeof(dv_timings));
         if (ioctl(sub_dev_fd, VIDIOC_QUERY_DV_TIMINGS, &dv_timings) != 0)
         {
@@ -1788,7 +1812,7 @@ void *run_detect_format(void *arg)
                 continue;
             }
         }
-        else if (use_q1_capture_pool && !q1_bridge_has_signal(sub_dev_fd))
+        else if (use_q1_capture_pool && !(bridge_signal = q1_bridge_has_signal(sub_dev_fd)))
         {
             detected_signal = false;
             log_info("HDMI status: no signal");
@@ -1840,6 +1864,9 @@ void *run_detect_format(void *arg)
                 video_restart_streaming();
             }
         }
+
+        if (use_q1_capture_pool && !q1_wait_for_event_or_signal_change(sub_dev_fd, bridge_signal))
+            continue;
 
         memset(&ev, 0, sizeof(ev));
         if (ioctl(sub_dev_fd, VIDIOC_DQEVENT, &ev) != 0)

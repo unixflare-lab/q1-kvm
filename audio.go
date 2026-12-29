@@ -108,6 +108,7 @@ func runAudioCapture(ctx context.Context, track *webrtc.TrackLocalStaticSample, 
 	displayPort := isQ1Pro()
 	consecutiveErrors := 0
 	hadAudioIdle := false
+	silent := false
 
 	for {
 		select {
@@ -119,9 +120,10 @@ func runAudioCapture(ctx context.Context, track *webrtc.TrackLocalStaticSample, 
 		payload, err := capture.ReadEncoded(codec)
 		if err != nil {
 			hadAudioIdle = true
-			if errors.Is(err, audio.ErrNoAudioData) && displayPort && time.Since(lastPeriod) > 4*time.Second {
-				// A lost DP audio clock can leave the PCM open without an XRUN.
-				err = errors.New("no DisplayPort capture periods for four seconds")
+			timedOut := errors.Is(err, audio.ErrNoAudioData) && displayPort && time.Since(lastPeriod) > 4*time.Second
+			if timedOut {
+				// A lost HDMI audio clock can leave the PCM open without an XRUN.
+				err = errors.New("no HDMI audio from the source")
 				consecutiveErrors = reopenThreshold - 1
 			}
 			if errors.Is(err, audio.ErrNoAudioData) {
@@ -135,7 +137,11 @@ func runAudioCapture(ctx context.Context, track *webrtc.TrackLocalStaticSample, 
 				continue
 			}
 			consecutiveErrors++
-			audioLogger.Warn().Err(err).Int("errs", consecutiveErrors).Msg("audio capture read failed")
+			// A source without audio times out every few seconds. Report it once.
+			if !timedOut || !silent {
+				audioLogger.Warn().Err(err).Int("errs", consecutiveErrors).Msg("audio capture read failed")
+			}
+			silent = timedOut
 			if consecutiveErrors >= reopenThreshold {
 				capture.Close()
 				next, err := openCaptureWithBackoff(ctx)
@@ -152,6 +158,7 @@ func runAudioCapture(ctx context.Context, track *webrtc.TrackLocalStaticSample, 
 		}
 
 		consecutiveErrors = 0
+		silent = false
 		if rateHz, resampling := capture.InputSampleRate(); rateHz > 0 {
 			audioInputRateHz.Store(int32(rateHz))
 			audioResamplingOn.Store(resampling)

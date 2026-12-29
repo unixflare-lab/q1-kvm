@@ -7,7 +7,6 @@ import Card from "@components/Card";
 import { ConfirmDialog } from "@components/ConfirmDialog";
 import { FieldError, InputFieldWithLabel } from "@components/InputField";
 import { SettingsSectionHeader } from "@components/SettingsSectionHeader";
-import WifiBandCard from "@components/WifiBandCard";
 import notifications from "@/notifications";
 import { cx } from "@/cva.config";
 import { m } from "@localizations/messages";
@@ -383,7 +382,6 @@ export default function WifiNetworksCard({ onSwitched }: { onSwitched?: () => vo
           ))}
         </div>
       </Card>
-      <WifiBandCard />
       <div className="h-px w-full bg-slate-800/10 dark:bg-slate-300/20" />
 
       <div onKeyDown={confirmOnEnter(save)}>

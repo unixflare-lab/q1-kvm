@@ -228,9 +228,8 @@ func getDefaultConfig() Config {
 		cfg.AutoUpdateEnabled = false
 		cfg.Q1LedMode = "normal"
 		cfg.NetworkConfig.DHCPClient.SetValid("jetdhcpc")
-		cfg.NetworkConfig.TimeSyncMode.SetValid("ntp_only")
-		cfg.NetworkConfig.TimeSyncOrdering = []string{"ntp_dhcp"}
-		cfg.NetworkConfig.TimeSyncDisableFallback.SetValid(true)
+		// Prefer the LAN time source and fall back to public servers.
+		cfg.NetworkConfig.TimeSyncOrdering = []string{"ntp_dhcp", "ntp", "http"}
 	}
 	return cfg
 }

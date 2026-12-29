@@ -33,8 +33,8 @@ func useQ1Pro(t *testing.T) {
 func TestQ1ProAudioAndNetwork(t *testing.T) {
 	useQ1Pro(t)
 	if config.NetworkConfig.DHCPClient.String != "jetdhcpc" ||
-		!slices.Equal(config.NetworkConfig.TimeSyncOrdering, []string{"ntp_dhcp"}) {
-		t.Fatal("Q1 needs its own DHCP client and LAN time source")
+		!slices.Equal(config.NetworkConfig.TimeSyncOrdering, []string{"ntp_dhcp", "ntp", "http"}) {
+		t.Fatal("Q1 needs its own DHCP client and must try the LAN time source first")
 	}
 	if config.UsbDevices.Audio || alsaCaptureDevice() != "hw:CARD=rockchiphdmiin,DEV=0" {
 		t.Fatal("Q1 must capture HDMI audio independently of USB")

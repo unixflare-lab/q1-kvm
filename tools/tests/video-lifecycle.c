@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <linux/videodev2.h>
 #include <linux/v4l2-subdev.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -40,6 +41,8 @@ static struct {
     uint16_t w, h;
     uint32_t ctrl_g_dv_w, ctrl_g_dv_h;
     uint32_t query_w, query_h, pad_w, pad_h;
+    int unplug_steps, no_signal_reports, ready_reports;
+    bool powered;
 } format_probe;
 enum { CONTROL_FD = 18 };
 
@@ -60,6 +63,10 @@ void video_report_format(bool ready, const char *error, uint16_t w, uint16_t h, 
     (void)fps;
     format_probe.reports++;
     format_probe.ready = ready;
+    if (ready)
+        format_probe.ready_reports++;
+    else if (error && !strcmp(error, "no_signal"))
+        format_probe.no_signal_reports++;
     format_probe.w = w;
     format_probe.h = h;
     if (error) {
@@ -169,6 +176,17 @@ int test_select(int n, fd_set *readfds, fd_set *writefds, fd_set *exceptfds,
     return 1;
 }
 
+/* Unplug, then replug in the same mode, without any driver event. */
+int test_poll(struct pollfd *fds, nfds_t count, int timeout)
+{
+    assert(count == 1 && fds->fd == CONTROL_FD && fds->events == POLLPRI && timeout > 0);
+    if (format_probe.unplug_steps == 0)
+        return 1;
+    format_probe.unplug_steps--;
+    format_probe.powered = !format_probe.powered;
+    return 0;
+}
+
 int test_ioctl(int fd, unsigned long request, ...)
 {
     va_list args;
@@ -191,6 +209,13 @@ int test_ioctl(int fd, unsigned long request, ...)
             va_end(args);
             errno = ERANGE;
             return -1;
+        case VIDIOC_G_CTRL: {
+            struct v4l2_control *c = va_arg(args, struct v4l2_control *);
+            assert(c->id == V4L2_CID_DV_RX_POWER_PRESENT);
+            c->value = format_probe.powered;
+            va_end(args);
+            return 0;
+        }
         case VIDIOC_SUBDEV_G_FMT: {
             struct v4l2_subdev_format *f = va_arg(args, struct v4l2_subdev_format *);
             assert(f->which == V4L2_SUBDEV_FORMAT_ACTIVE && f->pad == 0);
@@ -724,12 +749,37 @@ int main(int argc, char **argv)
         memset(&format_probe, 0, sizeof(format_probe));
         format_probe.query_w = format_probe.pad_w = 1920;
         format_probe.query_h = format_probe.pad_h = 1080;
+        format_probe.powered = true;
         should_exit = false;
         sub_dev_fd = CONTROL_FD;
         control_open = true;
         run_detect_format(NULL);
         assert(format_probe.reports == 1 && format_probe.ready && format_probe.w == 1920 && format_probe.h == 1080);
         printf("ok - Q1 reports an attached RK628 1080p source as ready\n");
+
+        memset(&format_probe, 0, sizeof(format_probe));
+        format_probe.query_w = format_probe.pad_w = 1920;
+        format_probe.query_h = format_probe.pad_h = 1080;
+        format_probe.powered = true;
+        format_probe.unplug_steps = 2;
+        should_exit = false;
+        sub_dev_fd = CONTROL_FD;
+        control_open = true;
+        run_detect_format(NULL);
+        assert(format_probe.no_signal_reports == 1 && format_probe.ready_reports == 2 && format_probe.ready);
+        printf("ok - Q1 notices an unplugged and replugged source without driver events\n");
+
+        /* A powered source with a 0x0 pad is asleep. */
+        memset(&format_probe, 0, sizeof(format_probe));
+        format_probe.query_w = 1920;
+        format_probe.query_h = 1080;
+        format_probe.powered = true;
+        should_exit = false;
+        sub_dev_fd = CONTROL_FD;
+        control_open = true;
+        run_detect_format(NULL);
+        assert(format_probe.reports == 1 && !strcmp(format_probe.error, "no_signal"));
+        printf("ok - Q1 reports a powered source without video as no_signal\n");
     }
     return 0;
 }

@@ -53,7 +53,9 @@ func hwReboot(force bool, postRebootAction *ota.PostRebootAction, delay time.Dur
 	}
 
 	args := []string{}
-	if force {
+	// A forced reboot skips stopping the capture processes and hangs in the
+	// Rockchip driver shutdown on Q1. Let init stop them first.
+	if force && !isQ1Pro() {
 		args = append(args, "-f")
 	}
 
