@@ -210,7 +210,7 @@ func openCaptureWithBackoff(ctx context.Context) (*audio.ALSACapture, error) {
 
 func alsaCaptureDevice() string {
 	if isQ1Pro() {
-		return "hw:CARD=rockchipdpin,DEV=0"
+		return "hw:CARD=rockchiphdmiin,DEV=0"
 	}
 	if card, ok := findALSACard("UAC1Gadget"); ok {
 		return "hw:" + strconv.Itoa(card) + ",0"

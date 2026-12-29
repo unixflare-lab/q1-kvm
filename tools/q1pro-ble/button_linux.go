@@ -20,7 +20,7 @@ func (c *Controller) Run(ctx context.Context) {
 		paths, _ := filepath.Glob("/sys/class/input/event*/device/name")
 		for _, name := range paths {
 			data, err := os.ReadFile(name)
-			if err != nil || strings.TrimSpace(string(data)) != "adc-keys" {
+			if err != nil || strings.TrimSpace(string(data)) != "oraykey" {
 				continue
 			}
 			event := filepath.Base(filepath.Dir(filepath.Dir(name)))

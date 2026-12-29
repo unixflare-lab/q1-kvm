@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <linux/videodev2.h>
+#include <linux/v4l2-subdev.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -38,6 +39,7 @@ static struct {
     char error[32];
     uint16_t w, h;
     uint32_t ctrl_g_dv_w, ctrl_g_dv_h;
+    uint32_t query_w, query_h, pad_w, pad_h;
 } format_probe;
 enum { CONTROL_FD = 18 };
 
@@ -177,9 +179,26 @@ int test_ioctl(int fd, unsigned long request, ...)
             va_end(args);
             return 0;
         case VIDIOC_QUERY_DV_TIMINGS:
+            if (format_probe.query_w) {
+                struct v4l2_dv_timings *t = va_arg(args, struct v4l2_dv_timings *);
+                memset(t, 0, sizeof(*t));
+                t->bt.width = format_probe.query_w;
+                t->bt.height = format_probe.query_h;
+                t->bt.pixelclock = (uint64_t)t->bt.width * t->bt.height * 60;
+                va_end(args);
+                return 0;
+            }
             va_end(args);
             errno = ERANGE;
             return -1;
+        case VIDIOC_SUBDEV_G_FMT: {
+            struct v4l2_subdev_format *f = va_arg(args, struct v4l2_subdev_format *);
+            assert(f->which == V4L2_SUBDEV_FORMAT_ACTIVE && f->pad == 0);
+            f->format.width = format_probe.pad_w;
+            f->format.height = format_probe.pad_h;
+            va_end(args);
+            return 0;
+        }
         case VIDIOC_G_DV_TIMINGS: {
             struct v4l2_dv_timings *t = va_arg(args, struct v4l2_dv_timings *);
             memset(t, 0, sizeof(*t));
@@ -689,6 +708,28 @@ int main(int argc, char **argv)
         run_detect_format(NULL);
         assert(format_probe.reports == 1 && !format_probe.ready && !strcmp(format_probe.error, "out_of_range"));
         printf("ok - Q1 preserves out_of_range for non-zero unsupported timings\n");
+
+        /* RK628 reports a default 640x480 mode with a 0x0 pad when unplugged. */
+        memset(&format_probe, 0, sizeof(format_probe));
+        format_probe.query_w = 640;
+        format_probe.query_h = 480;
+        detected_signal = true;
+        should_exit = false;
+        sub_dev_fd = CONTROL_FD;
+        control_open = true;
+        run_detect_format(NULL);
+        assert(format_probe.reports == 1 && !format_probe.ready && !detected_signal && !strcmp(format_probe.error, "no_signal"));
+        printf("ok - Q1 maps the RK628 default mode without a source to no_signal\n");
+
+        memset(&format_probe, 0, sizeof(format_probe));
+        format_probe.query_w = format_probe.pad_w = 1920;
+        format_probe.query_h = format_probe.pad_h = 1080;
+        should_exit = false;
+        sub_dev_fd = CONTROL_FD;
+        control_open = true;
+        run_detect_format(NULL);
+        assert(format_probe.reports == 1 && format_probe.ready && format_probe.w == 1920 && format_probe.h == 1080);
+        printf("ok - Q1 reports an attached RK628 1080p source as ready\n");
     }
     return 0;
 }

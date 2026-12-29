@@ -14,6 +14,7 @@
 #include <rk_mpi_mb.h>
 #include <fcntl.h>
 #include <linux/videodev2.h>
+#include <linux/v4l2-subdev.h>
 #include <sys/ioctl.h>
 #include <sys/eventfd.h>
 #include <limits.h>
@@ -1711,6 +1712,21 @@ void video_restart_streaming()
     pthread_mutex_unlock(&video_lifecycle_mutex);
 }
 
+// The RK628 answers QUERY_DV_TIMINGS with a default 640x480 mode while no source
+// is attached. Its pad format is 0x0 in that state, so use that to tell them apart.
+static bool q1_bridge_has_signal(int fd)
+{
+    struct v4l2_subdev_format fmt;
+    memset(&fmt, 0, sizeof(fmt));
+    fmt.which = V4L2_SUBDEV_FORMAT_ACTIVE;
+    if (ioctl(fd, VIDIOC_SUBDEV_G_FMT, &fmt) != 0)
+    {
+        log_warn("cannot read the bridge pad format: %s", strerror(errno));
+        return true;
+    }
+    return fmt.format.width != 0 && fmt.format.height != 0;
+}
+
 void *run_detect_format(void *arg)
 {
     struct v4l2_event_subscription sub;
@@ -1771,6 +1787,12 @@ void *run_detect_format(void *arg)
                 sleep(1);
                 continue;
             }
+        }
+        else if (use_q1_capture_pool && !q1_bridge_has_signal(sub_dev_fd))
+        {
+            detected_signal = false;
+            log_info("HDMI status: no signal");
+            video_report_format(false, "no_signal", 0, 0, 0);
         }
         else if (use_q1_capture_pool ? !q1_timing_supported(dv_timings.bt.width, dv_timings.bt.height) :
                  (uint64_t)dv_timings.bt.width * dv_timings.bt.height * 2 > legacy_capture_block_bytes())

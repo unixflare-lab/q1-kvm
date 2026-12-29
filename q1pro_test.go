@@ -36,8 +36,8 @@ func TestQ1ProAudioAndNetwork(t *testing.T) {
 		!slices.Equal(config.NetworkConfig.TimeSyncOrdering, []string{"ntp_dhcp"}) {
 		t.Fatal("Q1 needs its own DHCP client and LAN time source")
 	}
-	if config.UsbDevices.Audio || alsaCaptureDevice() != "hw:CARD=rockchipdpin,DEV=0" {
-		t.Fatal("Q1 must capture DisplayPort audio independently of USB")
+	if config.UsbDevices.Audio || alsaCaptureDevice() != "hw:CARD=rockchiphdmiin,DEV=0" {
+		t.Fatal("Q1 must capture HDMI audio independently of USB")
 	}
 	if err := rpcSetAudioConfig(AudioConfig{Enabled: true}); err != nil {
 		t.Fatal(err)
