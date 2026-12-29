@@ -23,6 +23,15 @@ The stock DT describes only the two Ethernet LEDs, through `gpio-leds`. The case
 | Solid blue outside Bluetooth setup | Wi-Fi is ready |
 | Green or blue, 1200 ms on / 150 ms off | An active WebRTC control session over the preferred network |
 
+During a settings-preserving update the update helper controls the case light:
+
+| Case light | Meaning |
+| --- | --- |
+| Green and blue in turn, 500 ms each | The software volume is being written. Keep the power on |
+| Red, 500 ms on / 500 ms off | The update failed. If it keeps blinking, the previous software could not be restored either. Recover through the bootloader |
+
+The LED stays dark during an update when the LEDs are switched off in the settings. The bootloader's recovery page does not use this light.
+
 The status process prefers Ethernet when both interfaces have addresses. It treats tentative or failed IPv6 addresses as unusable. Local KVM requires a reachable IP address. The LED does not measure Internet connectivity.
 
 Run `tools/q1pro-image/test-led.sh` to exercise carrier changes, Bluetooth setup states and the Ethernet activity triggers in a separate network namespace.

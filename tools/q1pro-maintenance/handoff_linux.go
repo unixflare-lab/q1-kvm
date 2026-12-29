@@ -589,15 +589,17 @@ func runHandoff(m handoffMachine, args []string) error {
 		if e = checkBootedVolume(); e != nil {
 			return e
 		}
+		led := startHandoffLED("/sys", ledModeFile, handoffLEDPeriod)
 		// Any error before UBI_IOCVOLUP leaves the original bootable software in place.
 		wd, e := acquireHandoffWatchdog(m.watchdogIdentity)
 		if e == nil {
 			e = pivotHandoff()
 		}
 		if e == nil {
-			e = m.installFromRAM(plan, wd)
+			e = m.installFromRAM(plan, wd, led)
 		}
 		if e != nil {
+			led.fail()
 			fmt.Fprintf(os.Stderr, "Q1 handoff: %v\n", e)
 		}
 		unix.Sync()
@@ -605,6 +607,7 @@ func runHandoff(m handoffMachine, args []string) error {
 			fmt.Fprintf(os.Stderr, "Q1 watchdog final close: %v\n", closeErr)
 		}
 		if r := unix.Reboot(m.afterInstall); r != nil {
+			led.fail()
 			fmt.Fprintln(os.Stderr, r)
 			for {
 				time.Sleep(time.Hour)
@@ -615,7 +618,7 @@ func runHandoff(m handoffMachine, args []string) error {
 		return errors.New("unknown handoff operation")
 	}
 }
-func (m handoffMachine) installFromRAM(plan handoffPlan, wd *handoffWatchdog) error {
+func (m handoffMachine) installFromRAM(plan handoffPlan, wd *handoffWatchdog, led *handoffLED) error {
 	t, e := m.target()
 	if e != nil {
 		return e
@@ -643,6 +646,7 @@ func (m handoffMachine) installFromRAM(plan handoffPlan, wd *handoffWatchdog) er
 	}
 	fmt.Fprintf(os.Stderr, "Q1 handoff: update failed (%v), checking signed previous software\n", e)
 	if rollback := t.install(old); rollback != nil {
+		led.fail()
 		fmt.Fprintf(os.Stderr, "Q1 handoff: previous software could not be verified (%v); remaining in RAM. No reboot.\n", rollback)
 		for {
 			time.Sleep(time.Hour)
