@@ -1050,7 +1050,16 @@ func handleDiagnosticsDownload(c *gin.Context) {
 		zw := zip.NewWriter(pw)
 
 		// 1. Application log (full, no truncation)
-		if err := addFileToZip(zw, "app.log", supervisor.AppLogPath); err != nil {
+		appLog := supervisor.AppLogPath
+		if isQ1Pro() {
+			appLog = q1LogPath
+			if _, err := os.Stat(q1LogPath + ".1"); err == nil {
+				if err := addFileToZip(zw, "app.log.1", q1LogPath+".1"); err != nil {
+					logger.Warn().Err(err).Msg("failed to add the older app log to diagnostics zip")
+				}
+			}
+		}
+		if err := addFileToZip(zw, "app.log", appLog); err != nil {
 			logger.Warn().Err(err).Msg("failed to add app log to diagnostics zip")
 		}
 

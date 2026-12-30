@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jetkvm/kvm/internal/logging"
 	"github.com/jetkvm/kvm/internal/ota"
 
 	"github.com/erikdubbelboer/gspt"
@@ -30,6 +31,9 @@ func setProcTitle(status string) {
 func Main() {
 	setProcTitle("starting")
 
+	if isQ1Pro() {
+		logging.KeepFile(q1LogPath, 128<<10)
+	}
 	logger.Log().Msg("JetKVM Starting Up")
 
 	defer func() {

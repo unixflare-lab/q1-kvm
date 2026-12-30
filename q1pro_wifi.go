@@ -9,15 +9,21 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jetkvm/kvm/internal/logging"
 	"github.com/jetkvm/kvm/internal/q1wifi"
 	q1ble "github.com/jetkvm/kvm/tools/q1pro-ble"
 )
+
+// The Q1 keeps its log in RAM, because writing it all the time wears the flash.
+const q1LogPath = "/run/jetkvm.log"
 
 var q1WifiStation atomic.Pointer[q1wifi.Station]
 
 func registerQ1Wifi(ctx context.Context) {
 	station := q1wifi.New("/run/wpa_supplicant/wlan0", "/userdata/jetkvm/wifi.conf")
 	q1WifiStation.Store(station)
+	events := logging.GetSubsystemLogger("q1wifi")
+	go station.Watch(ctx, func(event string) { events.Info().Msg(event) })
 	ble := q1ble.New("/userdata/jetkvm/ble-wifi-handoff", func() bool { return q1LocalAuthMode() != "" }, func(ctx context.Context, ssid, password string) (string, error) {
 		return provisionQ1Wifi(ctx, station, ssid, password)
 	})

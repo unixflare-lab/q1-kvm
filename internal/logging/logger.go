@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -30,7 +31,12 @@ type logOutput struct {
 	mu *sync.Mutex
 }
 
+var keptFile atomic.Pointer[boundedFile]
+
 func (w *logOutput) Write(p []byte) (n int, err error) {
+	if f := keptFile.Load(); f != nil {
+		_ = f.write(p)
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -85,6 +91,7 @@ var (
 		"os_services": zerolog.InfoLevel,
 		"q1ap":        zerolog.InfoLevel,
 		"q1ble":       zerolog.InfoLevel,
+		"q1wifi":      zerolog.InfoLevel,
 	}
 )
 
