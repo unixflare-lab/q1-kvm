@@ -506,7 +506,7 @@ func rpcGetDeviceCapabilities() ([]string, error) {
 		capabilities = append(capabilities, "os_services")
 	}
 	if isQ1() {
-		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "wifi_access_point", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
+		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "wifi_access_point", "usb_network", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
 		if storageDownloadOnly() {
 			capabilities = append(capabilities, "storage_download_only")
 		}
@@ -1231,6 +1231,9 @@ func rpcSetUsbDevices(usbDevices usbgadget.Devices) error {
 	if isQ1() && usbDevices.Audio {
 		return fmt.Errorf("Q1 captures HDMI audio directly")
 	}
+	if err := checkQ1SerialConsole(usbDevices.SerialConsole); err != nil {
+		return err
+	}
 	if usbDevices.Touchscreen {
 		// Linux f_hid exposes 4 HID minors; touchscreen reuses the hid.usb1 slot.
 		usbDevices.AbsoluteMouse = false
@@ -1268,6 +1271,9 @@ func rpcSetUsbDeviceState(device string, enabled bool) error {
 	case "massStorage":
 		config.UsbDevices.MassStorage = enabled
 	case "serialConsole":
+		if err := checkQ1SerialConsole(enabled); err != nil {
+			return err
+		}
 		config.UsbDevices.SerialConsole = enabled
 	case "audio":
 		if enabled && isQ1() {
@@ -1791,6 +1797,8 @@ var rpcHandlers = map[string]RPCHandler{
 	"emitTestLog":                {Func: rpcEmitTestLog, Params: []string{"level"}},
 	"getPublicIPAddresses":       {Func: rpcGetPublicIPAddresses, Params: []string{"refresh"}},
 	"checkPublicIPAddresses":     {Func: rpcCheckPublicIPAddresses},
+	"getQ1UsbNetwork":            {Func: rpcGetQ1UsbNetwork},
+	"setQ1UsbNetwork":            {Func: rpcSetQ1UsbNetwork, Params: []string{"enabled", "adapter"}},
 	"importQ1WireGuard":          {Func: rpcImportQ1WireGuard, Params: []string{"profile"}},
 	"getQ1WireGuard":             {Func: rpcGetQ1WireGuard},
 	"setQ1WireGuard":             {Func: rpcSetQ1WireGuard, Params: []string{"settings"}},

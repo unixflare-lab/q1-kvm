@@ -25,6 +25,9 @@ type Devices struct {
 	MassStorage   bool `json:"mass_storage"`
 	SerialConsole bool `json:"serial_console"`
 	Audio         bool `json:"audio"`
+
+	// Ethernet is set at startup and not a part of the stored USB settings.
+	Ethernet EthernetDevice `json:"-"`
 }
 
 // Config is a struct that represents the customizations for a USB gadget.

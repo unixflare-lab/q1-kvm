@@ -8,6 +8,7 @@ import validator from "validator";
 import WifiNetworksCard from "@components/WifiNetworksCard";
 import BluetoothWifiSetup from "@components/BluetoothWifiSetup";
 import WifiAccessPointCard from "@components/WifiAccessPointCard";
+import UsbNetworkCard from "@components/UsbNetworkCard";
 import PublicIPCard from "@components/PublicIPCard";
 import Q1WireGuardCard from "@components/Q1WireGuardCard";
 import TailscaleCard from "@components/TailscaleCard";
@@ -104,6 +105,7 @@ export default function SettingsNetworkRoute() {
   const hasWifi = useCapability("wifi");
   const hasBleWifi = useCapability("bluetooth_wifi");
   const hasAccessPoint = useCapability("wifi_access_point");
+  const hasUsbNetwork = useCapability("usb_network");
   const hasWireGuard = useCapability("wireguard");
   const hasTailscale = useCapability("tailscale");
   const setNetworkState = useNetworkStateStore(state => state.setNetworkState);
@@ -424,6 +426,7 @@ export default function SettingsNetworkRoute() {
             {hasWifi && <WifiNetworksCard onSwitched={reloadSettings} />}
             {hasAccessPoint && <WifiAccessPointCard />}
             {hasBleWifi && <BluetoothWifiSetup />}
+            {hasUsbNetwork && <UsbNetworkCard />}
             <div className="flex items-center justify-between">
               <SettingsItem
                 title={m.network_mac_address_title()}

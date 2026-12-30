@@ -7,7 +7,10 @@ configure_port_led() {
     led=/sys/class/leds/eth:$1
     [ -w "$led/trigger" ] || return 1
     echo netdev >"$led/trigger" || return 1
-    echo eth0 >"$led/device_name" || return 1
+    # With the USB network eth0 is a bridge and the port is lan0.
+    port=eth0
+    [ ! -d /sys/class/net/lan0 ] || port=lan0
+    echo "$port" >"$led/device_name" || return 1
     echo "$2" >"$led/link" || return 1
     echo "$3" >"$led/rx" || return 1
     echo "$3" >"$led/tx" || return 1

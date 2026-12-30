@@ -24,3 +24,7 @@ python3 -B tools/q1-system-test/ubi_boot.py \
 ~~~
 
 The virtual flash stores the real application and a synthetic user volume. The test checks the intended board layout and confirms that user files persist across boot.
+
+## USB network bridge
+
+`bridge.py --busybox <static ARM BusyBox>` tests the bridge between the Ethernet port and the USB network adapter in a small ARM guest. Virtual cables stand for the router and the computer. It does not test the USB controller, the adapter drivers or the speed.

@@ -21,6 +21,7 @@ func effectiveUsbDevices() *usbgadget.Devices {
 	}
 
 	devices := *config.UsbDevices
+	devices.Ethernet = q1UsbNetwork
 	return &devices
 }
 

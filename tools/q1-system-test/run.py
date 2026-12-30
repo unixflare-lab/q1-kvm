@@ -56,7 +56,10 @@ def fetch_kernel(work):
     return kernel
 
 
-def add_modules(archive, kernel):
+BOOT_MODULES = ("virtio_mmio", "virtio_blk", "virtio_net", "af_packet", "configfs", "squashfs", "crc32c_generic", "ext4")
+
+
+def add_modules(archive, kernel, names=BOOT_MODULES):
     modules = kernel / "lib/modules" / VERSION
     deps = dict(line.split(":", 1) for line in (modules / "modules.dep").read_text().splitlines())
     paths = {Path(key).name.split(".")[0]: key for key in deps}
@@ -67,7 +70,7 @@ def add_modules(archive, kernel):
         for dep in reversed(deps[file].split()):
             add(dep)
         ordered.append(file)
-    for name in ("virtio_mmio", "virtio_blk", "virtio_net", "af_packet", "configfs", "squashfs", "crc32c_generic", "ext4"):
+    for name in names:
         add(paths[name])
     for file in ordered:
         (archive / "modules" / Path(file).stem).write_bytes(gzip.decompress((modules / file).read_bytes()))

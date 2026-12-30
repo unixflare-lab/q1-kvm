@@ -73,6 +73,9 @@ var defaultGadgetConfig = map[string]gadgetConfigItem{
 	"mass_storage_lun0": massStorageLun0Config,
 	// serial console (CDC-ACM)
 	"serial_console": serialConsoleConfig,
+	// network adapter
+	"ethernet_rndis": ethernetRNDISConfig,
+	"ethernet_ecm":   ethernetECMConfig,
 }
 
 func (u *UsbGadget) isGadgetConfigItemEnabled(itemKey string) bool {
@@ -93,6 +96,10 @@ func (u *UsbGadget) isGadgetConfigItemEnabled(itemKey string) bool {
 		return u.enabledDevices.SerialConsole
 	case "audio":
 		return u.enabledDevices.Audio
+	case "ethernet_rndis":
+		return u.enabledDevices.Ethernet.Kind == EthernetRNDIS
+	case "ethernet_ecm":
+		return u.enabledDevices.Ethernet.Kind == EthernetECM
 	default:
 		if f := registeredExternalFunction(); f != nil && itemKey == f.Key {
 			return u.externalReady
@@ -263,6 +270,13 @@ func (u *UsbGadget) configureUsbGadget(resetUsb bool, forceRebind bool) (bool, e
 func (u *UsbGadget) configureUsbGadgetLocked(resetUsb bool, forceRebind bool) (bool, error) {
 	u.externalReady = u.prepareExternalFunction()
 	u.setExternalDeviceRevision()
+	u.loadEthernetConfig()
+	if u.enabledDevices.Ethernet.Kind == EthernetRNDIS {
+		// Linux and the other functions work without these descriptors.
+		if err := u.prepareRNDIS(); err != nil {
+			u.log.Warn().Err(err).Msg("cannot write the RNDIS descriptors for Windows")
+		}
+	}
 	disconnected := false
 	detached := false
 	adopted := false

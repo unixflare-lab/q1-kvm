@@ -256,6 +256,9 @@ func handleConfigImport(c *gin.Context) {
 			ud := *incoming.UsbDevices
 			if isQ1() {
 				ud.Audio = false
+				if checkQ1SerialConsole(ud.SerialConsole) != nil {
+					ud.SerialConsole = false
+				}
 			}
 			config.UsbDevices = &ud
 			usbChanged = true

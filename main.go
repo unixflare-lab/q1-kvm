@@ -68,6 +68,9 @@ func Main() {
 	appCtx, cancel = context.WithCancel(context.Background())
 	defer cancel()
 	if isQ1() {
+		if err := startQ1UsbNetwork(appCtx); err != nil {
+			logger.Error().Err(err).Msg("the computer on the USB port gets no network")
+		}
 		registerQ1Wifi(appCtx)
 		go registerQ1AccessPoint().Run(appCtx)
 	}

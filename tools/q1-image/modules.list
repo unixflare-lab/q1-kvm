@@ -5,6 +5,9 @@ dwc3
 libcomposite
 u_serial
 usb_f_acm
+u_ether
+usb_f_ecm
+usb_f_rndis
 usb_f_hid
 usb_f_mass_storage
 rk_dvbm
