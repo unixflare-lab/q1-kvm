@@ -5,32 +5,27 @@ package q1ap
 import (
 	"context"
 	"net/http"
-	"net/netip"
 	"os"
 	"sync"
 	"time"
-
-	"github.com/jetkvm/kvm/internal/logging"
 )
-
-var logger = logging.GetSubsystemLogger("q1ap")
 
 // Manager starts and stops the access point as networks come and go.
 type Manager struct {
 	ssid     func() string
 	config   func() Config
 	onChange func()
+	portal   *portal
 
 	mu     sync.Mutex
 	active bool
 	open   bool
-	kept   map[netip.Addr]bool
 	wake   chan struct{}
 }
 
 // New creates a manager. onChange runs after the access point starts or stops.
-func New(ssid func() string, config func() Config, onChange func()) *Manager {
-	return &Manager{ssid: ssid, config: config, onChange: onChange, kept: map[netip.Addr]bool{}, wake: make(chan struct{}, 1)}
+func New(ssid func() string, config func() Config, wifi Wifi, onChange func()) *Manager {
+	return &Manager{ssid: ssid, config: config, onChange: onChange, portal: newPortal(wifi), wake: make(chan struct{}, 1)}
 }
 
 // Active reports whether the network is on the air, and whether it is open.
@@ -48,29 +43,17 @@ func (m *Manager) Refresh() {
 	}
 }
 
-// ServeCaptive answers requests for foreign servers on the access point.
+// ServeCaptive answers requests that belong to the sign-in page of a phone.
 func (m *Manager) ServeCaptive(w http.ResponseWriter, r *http.Request) bool {
-	if active, _ := m.Active(); !active {
-		return false
-	}
-	return serveCaptive(w, r, func(a netip.Addr) bool {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		return m.kept[a]
-	}, func(a netip.Addr) {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		if len(m.kept) < poolSize {
-			m.kept[a] = true
-		}
-	})
+	active, open := m.Active()
+	return active && m.portal.serve(w, r, open)
 }
 
 func (m *Manager) set(active, open bool) {
 	m.mu.Lock()
 	m.active, m.open = active, open
-	clear(m.kept)
 	m.mu.Unlock()
+	m.portal.reset()
 	m.onChange()
 }
 

@@ -2,7 +2,13 @@
 // the device.
 package q1ap
 
-import "time"
+import (
+	"time"
+
+	"github.com/jetkvm/kvm/internal/logging"
+)
+
+var logger = logging.GetSubsystemLogger("q1ap")
 
 const (
 	// startAfter gives Ethernet and the saved Wi-Fi networks time to connect.

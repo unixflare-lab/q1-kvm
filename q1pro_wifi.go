@@ -19,13 +19,7 @@ func registerQ1Wifi(ctx context.Context) {
 	station := q1wifi.New("/run/wpa_supplicant/wlan0", "/userdata/jetkvm/wifi.conf")
 	q1WifiStation.Store(station)
 	ble := q1ble.New("/userdata/jetkvm/ble-wifi-handoff", func() bool { return q1LocalAuthMode() != "" }, func(ctx context.Context, ssid, password string) (string, error) {
-		var address string
-		err := station.Provision(ssid, password, func() error {
-			var err error
-			address, err = q1WifiAddress(ctx)
-			return err
-		})
-		return address, err
+		return provisionQ1Wifi(ctx, station, ssid, password)
 	})
 	go ble.Run(ctx)
 	rpcHandlers["getBluetoothWifiStatus"] = RPCHandler{Func: func() (q1ble.Status, error) {
@@ -58,6 +52,17 @@ func registerQ1Wifi(ctx context.Context) {
 	rpcHandlers["removeWifiNetwork"] = RPCHandler{Func: station.Remove, Params: []string{"ssid"}}
 	rpcHandlers["connectWifiNetwork"] = RPCHandler{Func: station.Connect, Params: []string{"ssid"}}
 	rpcHandlers["setWifiBand"] = RPCHandler{Func: station.SetBand, Params: []string{"band"}}
+}
+
+// provisionQ1Wifi joins and saves a network, and returns the new address.
+func provisionQ1Wifi(ctx context.Context, station *q1wifi.Station, ssid, password string) (string, error) {
+	var address string
+	err := station.Provision(ssid, password, func() error {
+		var err error
+		address, err = q1WifiAddress(ctx)
+		return err
+	})
+	return address, err
 }
 
 func q1LocalAuthMode() string {

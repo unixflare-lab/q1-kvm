@@ -1,15 +1,19 @@
 package q1ap
 
 import (
-	"fmt"
-	"html"
+	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
+	"sync"
 )
 
-const keepPath = "/q1-keep-connection"
+const (
+	keepPath = "/q1-keep-connection"
+	wifiPath = "/q1-wifi"
+)
 
 // Phones and computers fetch these to look for internet access. Without the
 // expected answer they show a sign-in page, and later leave the network.
@@ -27,13 +31,106 @@ var probeAnswers = map[string]struct {
 	"/canonical.html":            {200, `<meta http-equiv="refresh" content="0;url=https://support.mozilla.org/kb/captive-portal"/>`},
 }
 
+// Network is one entry of the list on the sign-in page.
+type Network struct {
+	SSID   string
+	Secure bool
+	Saved  bool
+}
+
+// Wifi is the station the sign-in page configures.
+type Wifi interface {
+	Scan() (networks []Network, scanning bool, err error)
+	// Provision joins and saves a network, and returns the new address of the Q1.
+	Provision(ssid, password string) (string, error)
+}
+
+type joinState int
+
+const (
+	joinIdle joinState = iota
+	joinRunning
+	joinFailed
+	joinDone
+)
+
+// portal is the sign-in page a phone opens on the access point.
+type portal struct {
+	wifi Wifi
+
+	mu      sync.Mutex
+	kept    map[netip.Addr]bool
+	state   joinState
+	ssid    string
+	address string
+	invalid bool
+}
+
+func newPortal(wifi Wifi) *portal { return &portal{wifi: wifi, kept: map[netip.Addr]bool{}} }
+
+// NewTestHandler returns the sign-in page of a protected network for tests of
+// the web server around it.
+func NewTestHandler(wifi Wifi) func(http.ResponseWriter, *http.Request) bool {
+	p := newPortal(wifi)
+	return func(w http.ResponseWriter, r *http.Request) bool { return p.serve(w, r, false) }
+}
+
+func (p *portal) reset() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	clear(p.kept)
+	if p.state != joinRunning {
+		p.state, p.ssid, p.address = joinIdle, "", ""
+	}
+}
+
+func (p *portal) isKept(client netip.Addr) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.kept[client]
+}
+
+func (p *portal) keep(client netip.Addr) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.kept) < poolSize {
+		p.kept[client] = true
+	}
+}
+
+// ErrInput marks a network name or password that cannot work.
+var ErrInput = errors.New("invalid network name or password")
+
+func (p *portal) join(ssid, password string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.state == joinRunning {
+		return
+	}
+	p.state, p.ssid, p.address, p.invalid = joinRunning, ssid, "", false
+	go func() {
+		address, err := p.wifi.Provision(ssid, password)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if err != nil {
+			logger.Warn().Err(err).Msg("Wi-Fi setup from the sign-in page failed")
+			p.state, p.invalid = joinFailed, errors.Is(err, ErrInput)
+			return
+		}
+		logger.Info().Msg("Wi-Fi set up from the sign-in page")
+		p.state, p.address = joinDone, address
+	}()
+}
+
+// toAccessPoint reports whether the request came in over the access point.
+func toAccessPoint(r *http.Request) bool {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	return ok && local.AddrPort().Addr().Unmap() == Address
+}
+
 // foreignHost reports whether the request was meant for some other server and
 // came here only because the access point resolves every name to the Q1.
 func foreignHost(r *http.Request) bool {
-	local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
-	if !ok || local.AddrPort().Addr().Unmap() != Address {
-		return false
-	}
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -41,33 +138,15 @@ func foreignHost(r *http.Request) bool {
 	return host != Address.String() && !strings.HasSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), ".local")
 }
 
-func page(russian bool, kept bool) string {
-	title, text, link := "JetKVM", "", ""
-	url := "http://" + Address.String() + "/"
-	if kept {
-		text = fmt.Sprintf("Close this window, open your browser and go to <b>%s</b>", url)
-		if russian {
-			text = fmt.Sprintf("Закройте это окно, откройте браузер и перейдите на <b>%s</b>", url)
-		}
-	} else {
-		text = "You are connected to the Q1. This network has no internet access. Tap the button so that your device stays connected."
-		link = "Stay connected"
-		if russian {
-			text = "Вы подключены к Q1. В этой сети нет интернета. Нажмите кнопку, чтобы устройство не отключилось."
-			link = "Остаться в сети"
-		}
-		link = fmt.Sprintf(`<p><a href="http://%s%s">%s</a></p>`, Address, keepPath, html.EscapeString(link))
+// serve handles the sign-in page. It reports false for everything else, which
+// the normal server answers. On an open network the page has no form: the
+// password would be readable over the air, while the KVM page encrypts it.
+func (p *portal) serve(w http.ResponseWriter, r *http.Request, open bool) bool {
+	if !toAccessPoint(r) {
+		return false
 	}
-	return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` + title +
-		`</title><style>body{font:18px/1.5 system-ui,sans-serif;max-width:26em;margin:3em auto;padding:0 1em;color:#0f172a}a{display:block;padding:.8em;border-radius:.4em;background:#1d4ed8;color:#fff;text-align:center;text-decoration:none}</style></head><body><h1>JetKVM Q1</h1><p>` +
-		text + `</p>` + link + `</body></html>`
-}
-
-// serveCaptive handles requests that belong to the sign-in page of a phone. It
-// reports false for everything else, which the normal server answers.
-func serveCaptive(w http.ResponseWriter, r *http.Request, kept func(netip.Addr) bool, keep func(netip.Addr)) bool {
-	own := r.Host == Address.String() && r.URL.Path == keepPath
-	if !own && !foreignHost(r) {
+	foreign := foreignHost(r)
+	if !foreign && r.URL.Path != keepPath && r.URL.Path != wifiPath {
 		return false
 	}
 	peer, err := netip.ParseAddrPort(r.RemoteAddr)
@@ -76,15 +155,76 @@ func serveCaptive(w http.ResponseWriter, r *http.Request, kept func(netip.Addr) 
 	}
 	client := peer.Addr().Unmap()
 	w.Header().Set("Cache-Control", "no-store")
-	if own {
-		keep(client)
-	} else if answer, ok := probeAnswers[r.URL.Path]; ok && kept(client) {
+	if answer, ok := probeAnswers[r.URL.Path]; ok && foreign && p.isKept(client) {
 		w.WriteHeader(answer.status)
 		_, _ = w.Write([]byte(answer.body))
 		return true
 	}
+	view := pageView{Open: open, URL: "http://" + Address.String() + "/", KeepPath: keepPath, WifiPath: wifiPath}
+	if !foreign && r.URL.Path == keepPath {
+		p.keep(client)
+		view.Kept = true
+	} else if !open {
+		if r.Method == http.MethodPost && !foreign && r.URL.Path == wifiPath {
+			p.post(w, r)
+			return true
+		}
+		p.fill(&view, r.URL.Query().Has("again"))
+		if view.Done {
+			p.keep(client)
+		}
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	russian := strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "ru")
-	_, _ = w.Write([]byte(page(russian, own)))
+	// The router presets 404 for an unknown path, and phones ignore such a page.
+	w.WriteHeader(http.StatusOK)
+	view.render(w, r)
 	return true
+}
+
+func (p *portal) post(w http.ResponseWriter, r *http.Request) {
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "null" {
+		if u, err := url.Parse(origin); err != nil || u.Host != r.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	ssid := r.PostForm.Get("other")
+	if ssid == "" {
+		ssid = r.PostForm.Get("ssid")
+	}
+	if ssid != "" {
+		p.join(ssid, r.PostForm.Get("password"))
+	}
+	http.Redirect(w, r, wifiPath, http.StatusSeeOther)
+}
+
+func (p *portal) fill(view *pageView, again bool) {
+	p.mu.Lock()
+	state := p.state
+	view.SSID, view.Address, view.Invalid = p.ssid, p.address, p.invalid
+	p.mu.Unlock()
+	switch {
+	case state == joinRunning:
+		view.Joining, view.Refresh = true, 2
+		return
+	case state == joinDone && !again:
+		view.Done = true
+		return
+	case state == joinFailed:
+		view.Failed = true
+	}
+	networks, scanning, err := p.wifi.Scan()
+	if err != nil {
+		logger.Warn().Err(err).Msg("Wi-Fi scan for the sign-in page failed")
+	}
+	view.Networks = networks
+	// Reload only an empty list: a reload would clear what the user typed.
+	if len(networks) == 0 && (scanning || err != nil) {
+		view.Refresh = 3
+	}
 }

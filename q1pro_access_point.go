@@ -1,6 +1,7 @@
 package kvm
 
 import (
+	"context"
 	"errors"
 	"net"
 	"strings"
@@ -45,6 +46,42 @@ func q1AccessPointKey(c Q1AccessPointConfig, ssid string) string {
 	return c.PSK
 }
 
+// q1PortalWifi lets the sign-in page of the access point set up Wi-Fi.
+type q1PortalWifi struct{}
+
+func (q1PortalWifi) Scan() ([]q1ap.Network, bool, error) {
+	station := q1WifiStation.Load()
+	if station == nil {
+		return nil, true, nil
+	}
+	found, err := station.Scan(true)
+	networks := make([]q1ap.Network, 0, len(found.Networks))
+	for _, n := range found.Networks {
+		networks = append(networks, q1ap.Network{SSID: n.SSID, Secure: n.Secure, Saved: n.Saved})
+	}
+	return networks, found.Scanning, err
+}
+
+func (w q1PortalWifi) Provision(ssid, password string) (string, error) {
+	station := q1WifiStation.Load()
+	if station == nil {
+		return "", errors.New("the Wi-Fi radio is not ready")
+	}
+	if password != "" {
+		if _, err := q1wifi.Key(ssid, password); err != nil {
+			return "", q1ap.ErrInput
+		}
+	} else if found, err := station.Scan(false); err == nil {
+		// Without this, a forgotten password would look for an open network.
+		for _, n := range found.Networks {
+			if n.SSID == ssid && n.Secure {
+				return "", q1ap.ErrInput
+			}
+		}
+	}
+	return provisionQ1Wifi(context.Background(), station, ssid, password)
+}
+
 func registerQ1AccessPoint() *q1ap.Manager {
 	manager := q1ap.New(q1AccessPointSSID, func() q1ap.Config {
 		ssid := q1AccessPointSSID()
@@ -55,7 +92,7 @@ func registerQ1AccessPoint() *q1ap.Manager {
 			PSK:     q1AccessPointKey(config.Q1AccessPoint, ssid),
 			Claimed: config.LocalAuthMode != "",
 		}
-	}, restartMdns)
+	}, q1PortalWifi{}, restartMdns)
 	q1AccessPoint.Store(manager)
 
 	status := func() Q1AccessPointStatus {
