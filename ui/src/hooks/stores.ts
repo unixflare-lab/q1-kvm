@@ -959,6 +959,7 @@ export type Capability =
   | "removable_storage" // images live on a card that can be missing or unformatted
   | "wifi" // Wi-Fi networks and frequency band
   | "bluetooth_wifi" // physical Wi-Fi setup and transfer
+  | "wifi_access_point" // own Wi-Fi network while no other one is available
   | "http_proxy" // network settings the device can change
   | "domain"
   | "mdns"

@@ -15,6 +15,14 @@ import (
 
 var errBusy = errors.New("a Wi-Fi change is still in progress")
 
+// Key derives the WPA2 key of a network, so its password need not be stored.
+func Key(ssid, pass string) (string, error) {
+	if pass == "" {
+		return "", errors.New("a password is required")
+	}
+	return profileKey(ssid, pass)
+}
+
 func profileKey(ssid, pass string) (string, error) {
 	if len(ssid) == 0 || len(ssid) > 32 || !utf8.ValidString(ssid) {
 		return "", errors.New("SSID must contain 1 to 32 bytes of UTF-8 text")

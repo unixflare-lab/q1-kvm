@@ -19,6 +19,7 @@ The stock DT describes only the two Ethernet LEDs, through `gpio-leds`. The case
 | Blue, 150 ms on / 150 ms off | Bluetooth Wi-Fi setup is open. Select the device in the phone client |
 | Cyan, 150 ms on / 150 ms off | Bluetooth pairing awaits confirmation on the phone or computer |
 | Solid blue during Bluetooth setup | The current phone can send a Wi-Fi profile |
+| Cyan, 1 s on / 1 s off | The Q1's own Wi-Fi network is on, because no other network works |
 | Solid green | Ethernet link and a usable address |
 | Solid blue outside Bluetooth setup | Wi-Fi is ready |
 | Green or blue, 1200 ms on / 150 ms off | An active WebRTC control session over the preferred network |

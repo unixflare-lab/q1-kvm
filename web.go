@@ -133,6 +133,13 @@ func setupRouter() *gin.Engine {
 		c.Next()
 	})
 
+	// Phones on the Q1's own network look for internet access through it.
+	r.Use(func(c *gin.Context) {
+		if ap := q1AccessPoint.Load(); ap != nil && ap.ServeCaptive(c.Writer, c.Request) {
+			c.Abort()
+		}
+	})
+
 	// Add a custom middleware to set cache headers for images
 	// This is crucial for optimizing the initial welcome screen load time
 	// By enabling caching, we ensure that pre-loaded images are stored in the browser cache
@@ -1085,6 +1092,7 @@ func handleDiagnosticsDownload(c *gin.Context) {
 		redactedConfig.CloudToken = ""
 		redactedConfig.LocalAuthToken = ""
 		redactedConfig.HashedPassword = ""
+		redactedConfig.Q1AccessPoint.PSK = ""
 		redactedConfig.GoogleIdentity = ""
 		if redactedConfig.MqttConfig != nil {
 			mqttCopy := *redactedConfig.MqttConfig

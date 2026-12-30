@@ -65,6 +65,7 @@ func Main() {
 	defer cancel()
 	if isQ1Pro() {
 		registerQ1Wifi(appCtx)
+		go registerQ1AccessPoint().Run(appCtx)
 	}
 
 	systemVersionLocal, appVersionLocal, err := GetLocalVersion()

@@ -7,6 +7,7 @@ import validator from "validator";
 
 import WifiNetworksCard from "@components/WifiNetworksCard";
 import BluetoothWifiSetup from "@components/BluetoothWifiSetup";
+import WifiAccessPointCard from "@components/WifiAccessPointCard";
 import PublicIPCard from "@components/PublicIPCard";
 import Q1WireGuardCard from "@components/Q1WireGuardCard";
 import TailscaleCard from "@components/TailscaleCard";
@@ -102,6 +103,7 @@ export default function SettingsNetworkRoute() {
   const hasIpv6 = useCapability("ipv6");
   const hasWifi = useCapability("wifi");
   const hasBleWifi = useCapability("bluetooth_wifi");
+  const hasAccessPoint = useCapability("wifi_access_point");
   const hasWireGuard = useCapability("wireguard");
   const hasTailscale = useCapability("tailscale");
   const setNetworkState = useNetworkStateStore(state => state.setNetworkState);
@@ -420,6 +422,7 @@ export default function SettingsNetworkRoute() {
           />
           <div className="space-y-4">
             {hasWifi && <WifiNetworksCard onSwitched={reloadSettings} />}
+            {hasAccessPoint && <WifiAccessPointCard />}
             {hasBleWifi && <BluetoothWifiSetup />}
             <div className="flex items-center justify-between">
               <SettingsItem

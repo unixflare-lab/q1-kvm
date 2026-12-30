@@ -64,6 +64,7 @@ select_pattern() {
         ble-wait) colors=blue; on=0.15; off=0.15; blinks="$quick $quick";;
         ble-pair) colors='green blue'; on=0.15; off=0.15; blinks="$quick $quick";;
         ble-accepted) colors=blue;;
+        access-point) colors='green blue'; on=1; off=1; blinks='1 2 3';;
         ethernet) colors=green;;
         wifi) colors=blue;;
         ethernet-active) colors=green; on=1.2; off=0.15; blinks='1 2 3 4';;
@@ -124,6 +125,7 @@ state() {
         fi
         return
     done
+    if [ -e /run/q1-ap-active ]; then echo access-point; return; fi
     if [ "$linked" = 1 ]; then echo address; return; fi
     if [ -S /run/wpa_supplicant/wlan0 ]; then
         if wpa_cli -p /run/wpa_supplicant -i wlan0 status 2>/dev/null |

@@ -111,6 +111,9 @@ ip link set wifipeer down
 expect supplicant-scanning blue 150 350
 echo DISCONNECTED >/run/wpa-test-state
 expect no-associated-network red 300 300
+: >/run/q1-ap-active
+expect own-access-point 'green blue' 1000 1000
+rm /run/q1-ap-active
 ip link set ethpeer up
 expect ethernet-reconnect green 0 0
 exec 7>/run/q1-ble-state

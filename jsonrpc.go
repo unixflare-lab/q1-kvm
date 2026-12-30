@@ -506,7 +506,7 @@ func rpcGetDeviceCapabilities() ([]string, error) {
 		capabilities = append(capabilities, "os_services")
 	}
 	if isQ1Pro() {
-		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
+		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "wifi_access_point", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
 		if storageDownloadOnly() {
 			capabilities = append(capabilities, "storage_download_only")
 		}

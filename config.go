@@ -127,6 +127,7 @@ type Config struct {
 	AudioEnabled         bool                 `json:"audio_enabled"`
 	OSServices           *OSServicesConfig    `json:"os_services"`
 	Q1LedMode            string               `json:"q1_led_mode,omitempty"`
+	Q1AccessPoint        Q1AccessPointConfig  `json:"q1_access_point"`
 }
 
 // GetUpdateAPIURL returns the update API URL
