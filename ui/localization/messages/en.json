@@ -1245,7 +1245,7 @@
     "usb_network_confirm_button": "Save and restart",
     "usb_network_confirm_description": "The setting takes effect after a restart. The picture and control of the computer stop for about a minute.",
     "usb_network_confirm_title": "Restart the Q1?",
-    "usb_network_description": "The computer on the USB port joins the Ethernet network of the Q1 through a USB network adapter and gets its address from the router. It has no network while the Q1 has no Ethernet or restarts. Up to about 90 Mbit/s.",
+    "usb_network_description": "The computer on the USB port joins the Ethernet network of the Q1 through a USB network adapter and gets its address from the router. It has no network while the Q1 has no Ethernet or restarts. Meant for occasional use, for example to download a driver: the speed adapts so that the KVM keeps working.",
     "usb_network_serial_console": "Turn off the USB serial console in the hardware settings first: the USB controller cannot carry both.",
     "usb_network_state_connected": "The computer is connected.",
     "usb_network_state_failed": "The adapter did not start. See the log for the reason.",

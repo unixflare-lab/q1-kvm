@@ -60,14 +60,15 @@ func startQ1UsbNetwork(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := q1usbnet.Setup(); err != nil {
+	host, device := q1usbnet.Addresses(port)
+	network, err := q1usbnet.Start(host)
+	if err != nil {
 		return err
 	}
-	host, device := q1usbnet.Addresses(port)
 	q1UsbNetwork = usbgadget.EthernetDevice{
 		Kind: setting.adapter(), HostAddress: host.String(), DeviceAddress: device.String(),
 	}
-	go q1usbnet.Run(ctx, networkLogger)
+	go network.Run(ctx, networkLogger)
 	return nil
 }
 

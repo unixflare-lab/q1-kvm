@@ -27,4 +27,4 @@ The virtual flash stores the real application and a synthetic user volume. The t
 
 ## USB network bridge
 
-`bridge.py --busybox <static ARM BusyBox>` tests the bridge between the Ethernet port and the USB network adapter in a small ARM guest. Virtual cables stand for the router and the computer. It does not test the USB controller, the adapter drivers or the speed.
+`bridge.py --busybox <static ARM BusyBox>` tests the bridge between the Ethernet port and the USB network adapter, and its rate limit, in a small ARM guest. Virtual cables stand for the router and the computer. It does not test the USB controller, the adapter drivers or the speed.
