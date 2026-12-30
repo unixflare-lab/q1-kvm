@@ -91,9 +91,11 @@ show_pattern() {
     done
 }
 
-has_carrier() {
-    carrier=/sys/class/net/$1/carrier
-    [ -r "$carrier" ] && IFS= read -r link <"$carrier" && [ "$link" = 1 ]
+# The Wi-Fi driver reports a carrier from boot until the first disconnect. Only
+# operstate shows whether wpa_supplicant joined a network.
+has_link() {
+    operstate=/sys/class/net/$1/operstate
+    [ -r "$operstate" ] && IFS= read -r link <"$operstate" && [ "$link" = up ]
 }
 
 has_address() {
@@ -113,7 +115,7 @@ state() {
     fi
     linked=0
     for iface in eth0 wlan0; do
-        has_carrier "$iface" 2>/dev/null || continue
+        has_link "$iface" 2>/dev/null || continue
         linked=1
         has_address "$iface" || continue
         if [ "$iface" = eth0 ]; then transport=ethernet; else transport=wifi; fi

@@ -83,33 +83,45 @@ func q1LocalAuthMode() string {
 	return status.LocalAuthMode
 }
 
+// q1WifiAddress waits for the address to show to the owner. IPv6 often comes
+// first, but IPv4 is what people can type and what every device reaches, so
+// IPv6 counts only on a network that gives no IPv4 address.
 func q1WifiAddress(parent context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	return waitWifiAddress(parent, 15*time.Second, func() []net.Addr {
+		iface, err := net.InterfaceByName("wlan0")
+		if err != nil {
+			return nil
+		}
+		addresses, _ := iface.Addrs()
+		return addresses
+	})
+}
+
+func waitWifiAddress(parent context.Context, wait time.Duration, addresses func() []net.Addr) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, wait)
 	defer cancel()
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
+	var v6 string
 	for ctx.Err() == nil {
-		if iface, err := net.InterfaceByName("wlan0"); err == nil {
-			addresses, _ := iface.Addrs()
-			var v6 string
-			for _, a := range addresses {
-				ip, _, err := net.ParseCIDR(a.String())
-				if err != nil || !ip.IsGlobalUnicast() {
-					continue
-				}
-				if ip.To4() != nil {
-					return "http://" + ip.String() + "/", nil
-				}
-				v6 = "http://[" + ip.String() + "]/"
+		v6 = ""
+		for _, a := range addresses() {
+			ip, _, err := net.ParseCIDR(a.String())
+			if err != nil || !ip.IsGlobalUnicast() {
+				continue
 			}
-			if v6 != "" {
-				return v6, nil
+			if ip.To4() != nil {
+				return "http://" + ip.String() + "/", nil
 			}
+			v6 = "http://[" + ip.String() + "]/"
 		}
 		select {
 		case <-ctx.Done():
 		case <-tick.C:
 		}
+	}
+	if v6 != "" && parent.Err() == nil {
+		return v6, nil
 	}
 	return "", errors.New("Wi-Fi did not acquire a local network address")
 }
