@@ -60,14 +60,14 @@ func TestCompletedADCClicksAndOwnerWindow(t *testing.T) {
 				}
 			}
 			// Buffered events still describe a long, ignored press by their kernel timestamps.
-			send(1000, 0x198, 1)
-			send(6000, 0x198, 0)
-			send(6100, 0x074, 1)
-			send(6190, 0x074, 0)
+			send(1000, 82, 1)
+			send(6000, 82, 0)
+			send(6100, 0x198, 1)
+			send(6190, 0x198, 0)
 			for i := 0; i < tc.count-1; i++ {
 				at := int64(7000 + 300*i)
-				send(at, 0x198, 1)
-				send(at+120, 0x198, 0)
+				send(at, 82, 1)
+				send(at+120, 82, 0)
 			}
 			select {
 			case <-opened:
@@ -75,8 +75,8 @@ func TestCompletedADCClicksAndOwnerWindow(t *testing.T) {
 			case <-time.After(70 * time.Millisecond):
 			}
 			at := int64(7000 + 300*(tc.count-1))
-			send(at, 0x198, 1)
-			send(at+120, 0x198, 0)
+			send(at, 82, 1)
+			send(at+120, 82, 0)
 			var s *session
 			select {
 			case s = <-opened:
@@ -87,8 +87,8 @@ func TestCompletedADCClicksAndOwnerWindow(t *testing.T) {
 				t.Fatal("one-time grant survived use")
 			}
 			s.connected("phone", true)
-			send(at+1200, 0x198, 1)
-			send(at+1350, 0x198, 0)
+			send(at+1200, 82, 1)
+			send(at+1350, 82, 0)
 			select {
 			case <-s.updates:
 			case <-time.After(time.Second):

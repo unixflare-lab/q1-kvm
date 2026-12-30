@@ -40,7 +40,10 @@ func (c *Controller) Run(ctx context.Context) {
 	}
 }
 
-// KEY_RESTART is the factory Linux DT assignment for the single ADC button.
+// The factory orayadc-irq driver reports the case button with this fixed code
+// (KEY_KP0) and ignores the KEY_RESTART assignment in the device tree.
+const caseButton = 82
+
 // Count completed short presses only. A held key or a dropped event never authorizes Wi-Fi.
 func (c *Controller) readButton(ctx context.Context, f *os.File) {
 	event := make([]byte, int(unsafe.Sizeof(unix.Timeval{}))+8)
@@ -75,7 +78,7 @@ func (c *Controller) readButton(ctx context.Context, f *os.File) {
 			}
 			continue
 		}
-		if t != 1 || k != 0x198 {
+		if t != 1 || k != caseButton {
 			continue
 		}
 		var stamp unix.Timeval
