@@ -329,6 +329,11 @@ export default function WifiNetworksCard({ onSwitched }: { onSwitched?: () => vo
       </div>
       <Card>
         <div className="w-full divide-y divide-slate-700/30 dark:divide-slate-600/30">
+          {networks.length === 0 && (
+            <p className="p-3 text-sm text-slate-600 dark:text-slate-400">
+              {m.wifi_networks_none()}
+            </p>
+          )}
           {networks.map(network => (
             <div key={network.ssid} className="flex items-center justify-between gap-x-2 p-3">
               <div className="min-w-0 space-y-0.5">
@@ -374,7 +379,7 @@ export default function WifiNetworksCard({ onSwitched }: { onSwitched?: () => vo
                   theme="danger"
                   LeadingIcon={LuTrash2}
                   aria-label={m.wifi_networks_remove()}
-                  disabled={networks.length <= 1 || busy}
+                  disabled={busy}
                   onClick={() => setRemoving(network)}
                 />
               </div>
@@ -533,9 +538,11 @@ export default function WifiNetworksCard({ onSwitched }: { onSwitched?: () => vo
           variant="danger"
           title={m.wifi_networks_remove_title({ ssid: shownRemoving?.ssid ?? "" })}
           description={
-            shownRemoving?.connected
-              ? m.wifi_networks_remove_current({ ssid: shownRemoving.ssid })
-              : m.wifi_networks_remove_description()
+            networks.every(network => network.ssid === shownRemoving?.ssid)
+              ? m.wifi_networks_remove_last()
+              : shownRemoving?.connected
+                ? m.wifi_networks_remove_current({ ssid: shownRemoving.ssid })
+                : m.wifi_networks_remove_description()
           }
           confirmText={m.wifi_networks_remove()}
           isConfirming={pending}
