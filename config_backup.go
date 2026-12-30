@@ -183,9 +183,9 @@ func handleConfigImport(c *gin.Context) {
 	var validatedNetCfg *types.NetworkConfig
 	if incoming.NetworkConfig != nil {
 		nc := cloneNetworkConfig(incoming.NetworkConfig)
-		if isQ1Pro() {
+		if isQ1() {
 			if nc.DHCPClient.Valid && nc.DHCPClient.String != "" && nc.DHCPClient.String != "jetdhcpc" {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "Q1 Pro requires the built-in jetdhcpc client"})
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Q1 requires the built-in jetdhcpc client"})
 				return
 			}
 			nc.DHCPClient.SetValid("jetdhcpc")
@@ -254,7 +254,7 @@ func handleConfigImport(c *gin.Context) {
 		}
 		if incoming.UsbDevices != nil {
 			ud := *incoming.UsbDevices
-			if isQ1Pro() {
+			if isQ1() {
 				ud.Audio = false
 			}
 			config.UsbDevices = &ud
@@ -297,7 +297,7 @@ func handleConfigImport(c *gin.Context) {
 			}()
 		}
 	}
-	if isQ1Pro() && applyLed != "" {
+	if isQ1() && applyLed != "" {
 		_ = applyQ1LedMode(applyLed)
 	}
 	if applyQuality > 0 && nativeInstance != nil {

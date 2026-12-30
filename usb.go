@@ -35,7 +35,7 @@ func effectiveAudioEnabled() bool {
 // initUsbGadget initializes the USB gadget.
 // call it only after the config is loaded.
 func initUsbGadget() {
-	q1 := isQ1Pro()
+	q1 := isQ1()
 	if q1 {
 		gadget = usbgadget.NewUsbGadgetForUDC("jetkvm", "/sys/firmware/devicetree/base/usbdrd/usb@ffb00000", effectiveUsbDevices(), config.UsbConfig, usbLogger)
 	} else {

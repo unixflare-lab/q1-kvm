@@ -105,7 +105,7 @@ func runAudioCapture(ctx context.Context, track *webrtc.TrackLocalStaticSample, 
 	sample := media.Sample{Duration: 20 * time.Millisecond}
 	lastPacket := time.Now()
 	lastPeriod := lastPacket
-	displayPort := isQ1Pro()
+	displayPort := isQ1()
 	consecutiveErrors := 0
 	hadAudioIdle := false
 	silent := false
@@ -216,7 +216,7 @@ func openCaptureWithBackoff(ctx context.Context) (*audio.ALSACapture, error) {
 }
 
 func alsaCaptureDevice() string {
-	if isQ1Pro() {
+	if isQ1() {
 		return "hw:CARD=rockchiphdmiin,DEV=0"
 	}
 	if card, ok := findALSACard("UAC1Gadget"); ok {

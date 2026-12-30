@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 
-const html = await readFile(new URL("../public/q1pro-wifi.html", import.meta.url));
+const html = await readFile(new URL("../public/q1-wifi.html", import.meta.url));
 const server = createServer((_, res) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(html); });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE});

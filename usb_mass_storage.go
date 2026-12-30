@@ -190,7 +190,7 @@ type VirtualMediaUrlInfo struct {
 }
 
 func storageDownloadOnly() bool {
-	if !isQ1Pro() {
+	if !isQ1() {
 		return false
 	}
 	node, err := os.Stat(nbdDevicePath)

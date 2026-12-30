@@ -218,7 +218,7 @@ static void populate_venc_attr(VENC_CHN_ATTR_S *stAttr, RK_U32 bitrate, RK_U32 m
 
     // Connect-time IDR and RTCP PLI/FIR handle recovery on demand. On single-core
     // RV1106, periodic IDRs over WireGuard/SRTP create multi-frame TX bursts, so
-    // keep periodic IDR cadence at ~20s on Q1 Pro.
+    // keep periodic IDR cadence at ~20s on Q1.
     RK_U32 gop;
     if (use_q1_capture_pool) {
         gop = fps > 0 ? fps * 20 : 600;
@@ -259,7 +259,7 @@ static void populate_venc_attr(VENC_CHN_ATTR_S *stAttr, RK_U32 bitrate, RK_U32 m
         stAttr->stRcAttr.stH264Vbr.fr32DstFrameRateNum = fps;
         stAttr->stRcAttr.stH264Vbr.fr32DstFrameRateDen = 1;
         stAttr->stVencAttr.enType = RK_VIDEO_ID_AVC;
-        // Match WebRTC Main profile (4d00xx) on Q1 Pro so browsers never decode
+        // Match WebRTC Main profile (4d00xx) on Q1 so browsers never decode
         // a High bitstream against a Baseline/Main SDP negotiation.
         stAttr->stVencAttr.u32Profile = use_q1_capture_pool ? H264E_PROFILE_MAIN : H264E_PROFILE_HIGH;
         stAttr->stVencAttr.stAttrH264e.u32Level = high_res ? 51 : 42;
@@ -714,12 +714,12 @@ static MB_POOL create_capture_pool(uint32_t block_bytes, unsigned buf_count)
     return RK_MPI_MB_CreatePool(&stMbPoolCfg);
 }
 
-static int32_t buf_init(bool q1_pro)
+static int32_t buf_init(bool q1)
 {
-    use_q1_capture_pool = q1_pro;
-    if (q1_pro)
+    use_q1_capture_pool = q1;
+    if (q1)
     {
-        // Q1 Pro allocates a resolution-matched capture pool per stream so idle
+        // Q1 allocates a resolution-matched capture pool per stream so idle
         // sessions hold no CMA and 1080p/4K streams size their pools accurately.
         return RK_SUCCESS;
     }
@@ -1297,7 +1297,7 @@ void *run_video_stream(void *arg)
         int r;
         uint32_t num = 0;
         uint64_t last_submitted_pts = 0;
-        // Skip the first 2 frames after VIDIOC_STREAMON on Q1 Pro so transient
+        // Skip the first 2 frames after VIDIOC_STREAMON on Q1 so transient
         // LT7911D MIPI CSI-2 size-error frames during display wake-up never
         // corrupt the initial IDR.
         unsigned warmup_skip = use_q1_capture_pool ? 2 : 0;
@@ -1325,7 +1325,7 @@ void *run_video_stream(void *arg)
             int pending = use_q1_capture_pool ? reclaim_encoded(video_dev_fd, buffers, buf_count) : 0;
             if (pending < 0 || !streaming_flag)
                 break;
-            // Keep at most 1 capture buffer in flight inside VENC on Q1 Pro, AND
+            // Keep at most 1 capture buffer in flight inside VENC on Q1, AND
             // always keep video_dev_fd in select() so completed V4L2 frames while
             // VENC is busy are immediately recycled (DQBUF -> QBUF) back into
             // rkcif's buf_head instead of starving ping-pong DMA or queuing stale frames.

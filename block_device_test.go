@@ -37,7 +37,7 @@ func TestQ1WithoutNBDOffersStorageDownload(t *testing.T) {
 	if _, err := os.Stat(nbdDevicePath); !errors.Is(err, os.ErrNotExist) {
 		t.Skip("requires a system without nbd0")
 	}
-	useQ1Pro(t)
+	useQ1(t)
 	caps, err := rpcGetDeviceCapabilities()
 	if err != nil || !slices.Contains(caps, "storage_download_only") {
 		t.Fatalf("capabilities: %v, %v", caps, err)
@@ -52,7 +52,7 @@ func TestRemoteNBDReadsLastSector(t *testing.T) {
 	if os.Getenv("JETKVM_TEST_DISPOSABLE_NBD") != "1" {
 		t.Skip("requires an unused nbd0 inside a disposable Linux guest")
 	}
-	useQ1Pro(t)
+	useQ1(t)
 	caps, err := rpcGetDeviceCapabilities()
 	if err != nil || slices.Contains(caps, "storage_download_only") {
 		t.Fatalf("NBD was not discovered: %v %v", caps, err)

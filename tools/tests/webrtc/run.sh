@@ -9,7 +9,7 @@ case ${1:-} in
   --clock-recovery) recovery=1;;
   *) echo "usage: $0 [--clock-recovery]" >&2; exit 2;;
 esac
-work=$(mktemp -d /tmp/q1pro-webrtc.XXXXXXXX)
+work=$(mktemp -d /tmp/q1-webrtc.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 
 cp "$src/receiver.html" "$work/"

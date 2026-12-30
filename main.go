@@ -31,7 +31,7 @@ func setProcTitle(status string) {
 func Main() {
 	setProcTitle("starting")
 
-	if isQ1Pro() {
+	if isQ1() {
 		logging.KeepFile(q1LogPath, 128<<10)
 	}
 	logger.Log().Msg("JetKVM Starting Up")
@@ -50,7 +50,7 @@ func Main() {
 	}
 
 	LoadConfig()
-	if isQ1Pro() {
+	if isQ1() {
 		syncQ1ControlLED(nil)
 		_ = applyQ1LedMode(config.Q1LedMode)
 		if q1Tailscale.Enabled() {
@@ -67,7 +67,7 @@ func Main() {
 	var cancel context.CancelFunc
 	appCtx, cancel = context.WithCancel(context.Background())
 	defer cancel()
-	if isQ1Pro() {
+	if isQ1() {
 		registerQ1Wifi(appCtx)
 		go registerQ1AccessPoint().Run(appCtx)
 	}
@@ -148,7 +148,7 @@ func Main() {
 	// start video sleep mode timer
 	startVideoSleepModeTicker()
 
-	if !isQ1Pro() {
+	if !isQ1() {
 		go func() {
 			// wait for 15 minutes before starting auto-update checks
 			// this is to avoid interfering with initial setup processes
@@ -203,7 +203,7 @@ func Main() {
 	go RunWebsocketClient()
 	initPublicIPState()
 
-	if !isQ1Pro() {
+	if !isQ1() {
 		initSerialPort()
 	}
 

@@ -55,7 +55,7 @@ func hwReboot(force bool, postRebootAction *ota.PostRebootAction, delay time.Dur
 	args := []string{}
 	// A forced reboot skips stopping the capture processes and hangs in the
 	// Rockchip driver shutdown on Q1. Let init stop them first.
-	if force && !isQ1Pro() {
+	if force && !isQ1() {
 		args = append(args, "-f")
 	}
 
@@ -95,9 +95,9 @@ func GetDeviceID() string {
 var deviceSKU string
 var deviceSKUOnce sync.Once
 
-const q1ProSKU = "oraybox-q1"
+const q1SKU = "oraybox-q1"
 
-func isQ1Pro() bool { return GetDeviceSKU() == q1ProSKU }
+func isQ1() bool { return GetDeviceSKU() == q1SKU }
 
 func GetDeviceSKU() string {
 	deviceSKUOnce.Do(func() {

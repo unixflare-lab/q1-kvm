@@ -17,15 +17,15 @@ var builtAppVersion = "0.1.0+dev"
 var otaState *ota.State
 
 func initOta() {
-	// The Q1 Pro has a single UBI root volume. rk_ota manages the JetKVM A/B layout.
+	// The Q1 has a single UBI root volume. rk_ota manages the JetKVM A/B layout.
 	endpoint := config.GetUpdateAPIURL()
-	if isQ1Pro() {
+	if isQ1() {
 		endpoint = ""
 	}
 	otaState = ota.NewState(ota.Options{
 		Logger:             otaLogger,
 		ReleaseAPIEndpoint: endpoint,
-		SkipConfirmSystem:  isQ1Pro(),
+		SkipConfirmSystem:  isQ1(),
 		GetHTTPClient: func() ota.HttpClient {
 			transport := http.DefaultTransport.(*http.Transport).Clone()
 			transport.Proxy = config.NetworkConfig.GetTransportProxyFunc()
@@ -189,8 +189,8 @@ func rpcCheckUpdateComponents(params updateParams, includePreRelease bool) (*ota
 }
 
 func rpcTryUpdateComponents(params updateParams, includePreRelease bool, resetConfig bool) error {
-	if isQ1Pro() {
-		return fmt.Errorf("Q1 Pro requires a board-specific firmware image")
+	if isQ1() {
+		return fmt.Errorf("Q1 requires a board-specific firmware image")
 	}
 	updateParams := ota.UpdateParams{
 		DeviceID:          GetDeviceID(),

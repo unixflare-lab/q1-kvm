@@ -9,7 +9,7 @@ import (
 
 func rpcGetTailscaleStatus() (*tailscale.Status, error) {
 	ensureConfigLoaded()
-	if isQ1Pro() {
+	if isQ1() {
 		return q1Tailscale.Status(config.TailscaleControlURL)
 	}
 	return tailscale.GetStatus(config.TailscaleControlURL, func(err error) {
@@ -28,7 +28,7 @@ func rpcSetTailscaleControlURL(controlURL string) error {
 	previousURL := config.TailscaleControlURL
 
 	apply := tailscale.SetControlURL
-	if isQ1Pro() {
+	if isQ1() {
 		apply = tailscale.NormalizeControlURL
 	}
 	normalized, err := apply(controlURL)
@@ -42,7 +42,7 @@ func rpcSetTailscaleControlURL(controlURL string) error {
 		return fmt.Errorf("failed to save tailscale control URL: %w", err)
 	}
 
-	if isQ1Pro() && q1Tailscale.Enabled() {
+	if isQ1() && q1Tailscale.Enabled() {
 		if err := q1Tailscale.SetEnabled(true, normalized); err != nil {
 			config.TailscaleControlURL = previousURL
 			return errors.Join(err, SaveConfig(), q1Tailscale.SetEnabled(true, previousURL))

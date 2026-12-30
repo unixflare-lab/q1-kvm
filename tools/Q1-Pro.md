@@ -16,7 +16,7 @@ The port targets the OrayBox XRK-Q1Pro with an RV1106 and factory system `1.0.0_
 | ISO download and USB CD/DVD | A 3 MB HTTPS ISO was downloaded and read back byte-for-byte by the host |
 | Wi-Fi and Bluetooth | The board scanned 2.4 and 5 GHz networks and advertised the Improv service after a physical button gesture. Complete provisioning against a new network was tested in an ARM fixture |
 | Android as the controlled computer | DisplayPort video worked on a OnePlus 12, but that phone did not enumerate USB |
-| HTTP Range ISO and FunctionFS OS Services | Tested with a separate kernel in ARM QEMU. See [remote media notes](q1pro-remote-media/README.md) |
+| HTTP Range ISO and FunctionFS OS Services | Tested with a separate kernel in ARM QEMU. See [remote media notes](q1-remote-media/README.md) |
 
 ## Test the media and network paths
 
@@ -28,4 +28,4 @@ tools/tests/webrtc/run.sh --clock-recovery
 tools/tests/test-q1-wifi.sh
 ~~~
 
-See the [R4 feature guide](Q1-Pro-R4.md), [LED states](q1pro-image/leds.md), [USB development guide](q1pro-usb/README.md), and [headless boot tests](q1pro-system-test/README.md).
+See the [R4 feature guide](Q1-Pro-R4.md), [LED states](q1-image/leds.md), [USB development guide](q1-usb/README.md), and [headless boot tests](q1-system-test/README.md).

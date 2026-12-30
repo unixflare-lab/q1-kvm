@@ -224,7 +224,7 @@ func getDefaultConfig() Config {
 			DebounceMs:        500,
 		},
 	}
-	if isQ1Pro() {
+	if isQ1() {
 		cfg.UsbDevices.Audio = false
 		cfg.AutoUpdateEnabled = false
 		cfg.Q1LedMode = "normal"
@@ -236,7 +236,7 @@ func getDefaultConfig() Config {
 }
 
 func (c *Config) hasAudioInput() bool {
-	return isQ1Pro() || (c.UsbDevices != nil && c.UsbDevices.Audio)
+	return isQ1() || (c.UsbDevices != nil && c.UsbDevices.Audio)
 }
 
 var (
@@ -307,7 +307,7 @@ func LoadConfig() {
 		loadedConfig.UsbDevices.Audio = getDefaultConfig().UsbDevices.Audio
 	}
 
-	if isQ1Pro() {
+	if isQ1() {
 		loadedConfig.UsbDevices.Audio = false
 		loadedConfig.AutoUpdateEnabled = false
 	}
@@ -349,7 +349,7 @@ func LoadConfig() {
 	const jkvV1NoHighRefresh = "00ffffffffffff0028b4010001eeffc0302301038047287856ee91a3544c99260f5054000000d1c081c0318001010101010101010101023a801871382d40582c4500c48e2100001e011d007251d01e206e285500c48e2100001e000000fd00174c0f5111000a202020202020000000fc004a65744b564d2076310a202020011d020322d1431004012309070783010000e200cfe40d100401e305000065030c001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cf"
 	const jkvV1CtaOnly120 = "00ffffffffffff0028b4010001eeffc0302301038047287856ee91a3544c99260f5054000000d1c081c0318001010101010101010101023a801871382d40582c4500c48e2100001e011d007251d01e206e285500c48e2100001e000000fd00174c0f5111000a202020202020000000fc004a65744b564d2076310a202020011d020322d1431004012309070783010000e200cfe40d100401e305000065030c001000773300a050d02b2030203500122c2100001a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c"
 	// The Q1 keeps an empty value, which stands for the EDID its bridge starts with.
-	if !isQ1Pro() && (loadedConfig.EdidString == "" ||
+	if !isQ1() && (loadedConfig.EdidString == "" ||
 		strings.EqualFold(loadedConfig.EdidString, tsbDefaultEDID) ||
 		strings.EqualFold(loadedConfig.EdidString, jkvV1NoHighRefresh) ||
 		strings.EqualFold(loadedConfig.EdidString, jkvV1CtaOnly120)) {

@@ -128,7 +128,7 @@ func TestQ1RemoteISOOverUSB(t *testing.T) {
 	if !bytes.Contains(c, []byte("q1media_disposable=1")) || strings.TrimRight(string(model), "\x00") != "linux,dummy-virt" {
 		t.Skip("isolated BSP QEMU only")
 	}
-	useQ1Pro(t)
+	useQ1(t)
 	const configfs = "/sys/kernel/config/usb_gadget"
 	if err := q1FunctionFSAvailable(configfs); err != nil {
 		t.Fatal("FunctionFS probe", err)
@@ -339,7 +339,7 @@ func TestQ1KernelWithoutRemoteMediaSupport(t *testing.T) {
 	if _, err := os.Stat("/sys/kernel/config/usb_gadget"); err != nil {
 		t.Fatal("configfs gadget API must exist to exercise missing ffs function", err)
 	}
-	useQ1Pro(t)
+	useQ1(t)
 	initOSServices()
 	caps, err := rpcGetDeviceCapabilities()
 	if err != nil || slices.Contains(caps, "os_services") || !slices.Contains(caps, "storage_download_only") {

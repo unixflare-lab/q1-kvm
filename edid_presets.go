@@ -50,7 +50,7 @@ func edidDeclaresHDMI(edid string) bool {
 }
 
 func rpcGetEDIDPresets() ([]EDIDPreset, error) {
-	if isQ1Pro() {
+	if isQ1() {
 		presets := []EDIDPreset{{Name: "OrayBox Q1 Default", EDID: q1DefaultEDID}}
 		for _, preset := range edidPresets {
 			if edidDeclaresHDMI(preset.EDID) {

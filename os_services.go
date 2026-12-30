@@ -92,7 +92,7 @@ func initOSServices() {
 	if failsafeModeActive {
 		return
 	}
-	if isQ1Pro() {
+	if isQ1() {
 		if err := q1FunctionFSAvailable("/sys/kernel/config/usb_gadget"); err != nil {
 			osServicesLogger.Info().Err(err).Msg("OS Services unavailable: USB FunctionFS is not registered")
 			return

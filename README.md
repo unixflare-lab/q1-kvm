@@ -55,10 +55,10 @@ The application source, web UI, Q1 board support, image builder, and maintenance
 | Stereo Opus & adaptive resampler | [`internal/audio/`](internal/audio/) |
 | Batched WireGuard userspace TUN | [`internal/q1vpn/`](internal/q1vpn/) |
 | USB HID gadget (keyboard, mice, touchscreen) | [`internal/usbgadget/`](internal/usbgadget/) |
-| Board startup and root filesystem builder | [`tools/q1pro-image/`](tools/q1pro-image/) |
-| Full installer and factory rollback builder | [`tools/q1pro-sysupgrade/`](tools/q1pro-sysupgrade/) |
-| Signed settings-preserving updater (`q1-handoff`) | [`tools/q1pro-maintenance/`](tools/q1pro-maintenance/) |
-| Virtual board and installer tests | [`tools/q1pro-system-test/`](tools/q1pro-system-test/) |
+| Board startup and root filesystem builder | [`tools/q1-image/`](tools/q1-image/) |
+| Full installer and factory rollback builder | [`tools/q1-sysupgrade/`](tools/q1-sysupgrade/) |
+| Signed settings-preserving updater (`q1-handoff`) | [`tools/q1-maintenance/`](tools/q1-maintenance/) |
+| Virtual board and installer tests | [`tools/q1-system-test/`](tools/q1-system-test/) |
 
 Report Q1 Pro issues with the case model, factory version, JetKVM version, and connection details. Keep backups, Wi-Fi credentials, and VPN private keys out of issue attachments.
 

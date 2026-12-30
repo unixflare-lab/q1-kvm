@@ -1,4 +1,4 @@
-// Package q1wifi configures the Q1 Pro's Wi-Fi station through wpa_supplicant.
+// Package q1wifi configures the Q1's Wi-Fi station through wpa_supplicant.
 package q1wifi
 
 import (

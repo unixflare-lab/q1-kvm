@@ -40,7 +40,7 @@ func TestQ1LocalSyntheticWebRTCInChromium(t *testing.T) {
 	defer func() { config = originalConfig }()
 	originalSKU := GetDeviceSKU()
 	defer func() { deviceSKU = originalSKU }()
-	deviceSKU = q1ProSKU
+	deviceSKU = q1SKU
 	cfg := getDefaultConfig()
 	cfg.VideoCodecPreference = "h264"
 	cfg.AudioEnabled = true

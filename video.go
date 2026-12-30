@@ -50,12 +50,12 @@ func configuredVideoEDID() string {
 		return edid
 	}
 	if config.EdidString == "" || isInternalDisabledEDID(config.EdidString) {
-		if isQ1Pro() {
+		if isQ1() {
 			return q1DefaultEDID
 		}
 		return native.DefaultEDID
 	}
-	if isQ1Pro() && !edidDeclaresHDMI(config.EdidString) {
+	if isQ1() && !edidDeclaresHDMI(config.EdidString) {
 		return q1DefaultEDID
 	}
 	return config.EdidString
@@ -90,7 +90,7 @@ func setHostDisplayAdvertisedLocked(enabled bool, reason string, force bool) err
 	edid := native.DisabledEDID
 	if enabled {
 		edid = configuredVideoEDID()
-		if isQ1Pro() {
+		if isQ1() {
 			// The bridge starts with its own EDID. Writing the same EDID again would
 			// only make the source drop the display on every start.
 			if current, err := nativeInstance.VideoGetEDID(); err == nil && strings.EqualFold(current, edid) {

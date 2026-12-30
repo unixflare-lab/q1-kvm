@@ -281,8 +281,8 @@ func rpcGetAutoUpdateState() (bool, error) {
 }
 
 func rpcSetAutoUpdateState(enabled bool) (bool, error) {
-	if enabled && isQ1Pro() {
-		return false, fmt.Errorf("Q1 Pro requires a board-specific firmware image")
+	if enabled && isQ1() {
+		return false, fmt.Errorf("Q1 requires a board-specific firmware image")
 	}
 	config.AutoUpdateEnabled = enabled
 	if err := SaveConfig(); err != nil {
@@ -307,7 +307,7 @@ func rpcSetEDID(edid string) error {
 	if isInternalDisabledEDID(edid) {
 		return fmt.Errorf("invalid EDID")
 	}
-	if isQ1Pro() && edid != "" && !edidDeclaresHDMI(edid) {
+	if isQ1() && edid != "" && !edidDeclaresHDMI(edid) {
 		return fmt.Errorf("the EDID does not describe an HDMI display")
 	}
 
@@ -505,7 +505,7 @@ func rpcGetDeviceCapabilities() ([]string, error) {
 	if osServices != nil {
 		capabilities = append(capabilities, "os_services")
 	}
-	if isQ1Pro() {
+	if isQ1() {
 		capabilities = append(capabilities, "displayport_audio", "wifi", "bluetooth_wifi", "wifi_access_point", "custom_edid", "manual_hevc", "wireguard", "q1_hardware")
 		if storageDownloadOnly() {
 			capabilities = append(capabilities, "storage_download_only")
@@ -931,7 +931,7 @@ func resetConfig() error {
 
 // factoryResetTargets returns all persistent user data, credentials, keys, and
 // logs that must be wiped on a factory reset. Computed dynamically so tests and
-// platform-specific paths (Q1 Pro Wi-Fi, WireGuard, Tailscale, BLE, Dropbear
+// platform-specific paths (Q1 Wi-Fi, WireGuard, Tailscale, BLE, Dropbear
 // host keys, developer mode flag, logs) are always covered completely.
 func factoryResetTargets() (paths []string, globs []string) {
 	paths = []string{
@@ -965,7 +965,7 @@ func factoryResetTargets() (paths []string, globs []string) {
 }
 
 func performFactoryResetCleanup() []error {
-	if isQ1Pro() {
+	if isQ1() {
 		q1Tailscale.Stop()
 		if err := q1WireGuard.Reset(); err != nil {
 			logger.Warn().Err(err).Msg("failed to reset Q1 WireGuard state during factory reset")
@@ -1228,8 +1228,8 @@ func updateUsbRelatedConfig() error {
 }
 
 func rpcSetUsbDevices(usbDevices usbgadget.Devices) error {
-	if isQ1Pro() && usbDevices.Audio {
-		return fmt.Errorf("Q1 Pro captures DisplayPort audio directly")
+	if isQ1() && usbDevices.Audio {
+		return fmt.Errorf("Q1 captures HDMI audio directly")
 	}
 	if usbDevices.Touchscreen {
 		// Linux f_hid exposes 4 HID minors; touchscreen reuses the hid.usb1 slot.
@@ -1270,8 +1270,8 @@ func rpcSetUsbDeviceState(device string, enabled bool) error {
 	case "serialConsole":
 		config.UsbDevices.SerialConsole = enabled
 	case "audio":
-		if enabled && isQ1Pro() {
-			return fmt.Errorf("Q1 Pro captures DisplayPort audio directly")
+		if enabled && isQ1() {
+			return fmt.Errorf("Q1 captures HDMI audio directly")
 		}
 		config.UsbDevices.Audio = enabled
 		if !config.hasAudioInput() {

@@ -1158,7 +1158,7 @@ func newSession(config SessionConfig) (*Session, error) {
 				// Enqueue to ensure ordered processing
 				session.enqueueRPCMessage(msg)
 			})
-			q1 := isQ1Pro()
+			q1 := isQ1()
 			if q1 {
 				session.refreshQ1ControlLED(d)
 				d.OnClose(func() { session.refreshQ1ControlLED(nil) })

@@ -58,10 +58,10 @@ func initCertStore() {
 func getCertificate(info *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	switch config.TLSMode {
 	case "self-signed":
-		// On Q1 Pro, rcS advances the clock to build_epoch before launch, so an
+		// On Q1, rcS advances the clock to build_epoch before launch, so an
 		// offline/airgapped LAN without NTP still has a valid certificate clock
 		// once isTimeSyncNeeded() is false.
-		if isTimeSyncNeeded() || (!isQ1Pro() && (timeSync == nil || !timeSync.IsSyncSuccess())) {
+		if isTimeSyncNeeded() || (!isQ1() && (timeSync == nil || !timeSync.IsSyncSuccess())) {
 			return nil, fmt.Errorf("time is not synced")
 		}
 		return certSigner.GetCertificate(info)
@@ -162,7 +162,7 @@ var (
 )
 
 func syncQ1WireGuardTLS() {
-	if !isQ1Pro() {
+	if !isQ1() {
 		return
 	}
 	var tlsCfg *tls.Config

@@ -55,10 +55,10 @@ Set `Q1_BACKUP` to the directory containing your two verified factory partition 
 ```bash
 Q1_BACKUP=/absolute/path/to/q1-backup
 (cd "$Q1_BACKUP" && sha256sum --check SHA256SUMS)
-tools/q1pro-install/prepare-buildkit.sh ./q1-build-inputs
+tools/q1-install/prepare-buildkit.sh ./q1-build-inputs
 BOOT_SHA256=$(awk '$2 == "mtd3-boot.bin" {print $1}' "$Q1_BACKUP/SHA256SUMS")
 
-python3 tools/q1pro-install/assemble.py \
+python3 tools/q1-install/assemble.py \
   --boot "$Q1_BACKUP/mtd3-boot.bin" \
   --boot-sha256 "$BOOT_SHA256" \
   --stock-mtd6 "$Q1_BACKUP/mtd6-rootfs.bin" \
@@ -108,22 +108,22 @@ Use **Virtual Media → Download from URL** to save a small ISO to the Q1 and th
 
 Use the maintenance path with the exact image already installed and a working administrative shell on the Q1. Back up the settings off-device first. The updater verifies the board, the current system volume and both signed packages before it accepts an activation request.
 
-Generate an owner key on your workstation. Sign the new `q1-install/software-volume/` directory, then do the same with the matching directory for your **exact currently installed** system image. Both directories must contain `manifest.json` and `q1pro-rootfs.sfoo`.
+Generate an owner key on your workstation. Sign the new `q1-install/software-volume/` directory, then do the same with the matching directory for your **exact currently installed** system image. Both directories must contain `manifest.json` and `q1-rootfs.sfoo`.
 
 ```bash
 umask 077
 openssl genpkey -algorithm ED25519 -out owner-key.pem
 openssl pkey -in owner-key.pem -pubout -out owner-key.pub
-python3 tools/q1pro-image/package.py pack /path/to/new-release owner-key.pem new.tar
-python3 tools/q1pro-image/package.py pack /path/to/current-release owner-key.pem previous.tar
-python3 tools/q1pro-image/package.py verify new.tar owner-key.pub
-python3 tools/q1pro-image/package.py verify previous.tar owner-key.pub
+python3 tools/q1-image/package.py pack /path/to/new-release owner-key.pem new.tar
+python3 tools/q1-image/package.py pack /path/to/current-release owner-key.pem previous.tar
+python3 tools/q1-image/package.py verify new.tar owner-key.pub
+python3 tools/q1-image/package.py verify previous.tar owner-key.pub
 ```
 
 Build the ARM maintenance helper from the release source if you do not have it yet.
 
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o q1-handoff ./tools/q1pro-maintenance
+CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o q1-handoff ./tools/q1-maintenance
 ```
 
 Transfer the ARM `q1-handoff` executable, both packages, and **only the public key** to a private directory on the Q1's RAM filesystem, such as `/tmp/q1-maintenance`. Keep the private key on your workstation. Run these commands on the Q1 with administrative privileges.

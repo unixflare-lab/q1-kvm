@@ -74,7 +74,7 @@ type PostRebootAction struct {
 func toRpcNetworkSettings(config *types.NetworkConfig) *RpcNetworkSettings {
 	return &RpcNetworkSettings{
 		NetworkConfig:   *config,
-		FixedDHCPClient: isQ1Pro(),
+		FixedDHCPClient: isQ1(),
 	}
 }
 
@@ -139,7 +139,7 @@ func networkStateChanged(_ string, state types.InterfaceState) {
 	if mDNS != nil {
 		restartMdns()
 	}
-	if isQ1Pro() && q1WireGuard != nil {
+	if isQ1() && q1WireGuard != nil {
 		sig := currentUplinkSignature()
 		uplinkSigMu.Lock()
 		changed := lastUplinkSig != "" && sig != lastUplinkSig
@@ -177,7 +177,7 @@ func initNetwork() error {
 	validateNetworkConfig()
 
 	nc := config.NetworkConfig
-	if isQ1Pro() {
+	if isQ1() {
 		nc.DHCPClient = null.StringFrom("jetdhcpc")
 	}
 
@@ -186,7 +186,7 @@ func initNetwork() error {
 	_ = setHostname(nm, nc.Hostname.String, nc.Domain.String)
 	networkManager = nm
 	nm.SetOnInterfaceStateChange(networkStateChanged)
-	if isQ1Pro() {
+	if isQ1() {
 		if err := nm.WatchInterface(NetIfName, nc, 100); err != nil {
 			return err
 		}
@@ -327,9 +327,9 @@ func rpcGetNetworkSettings() *RpcNetworkSettings {
 
 func rpcSetNetworkSettings(settings RpcNetworkSettings) (*RpcNetworkSettings, error) {
 	netConfig := settings.ToNetworkConfig()
-	if isQ1Pro() {
+	if isQ1() {
 		if netConfig.DHCPClient.Valid && netConfig.DHCPClient.String != "jetdhcpc" {
-			return nil, fmt.Errorf("Q1 Pro requires the built-in jetdhcpc client")
+			return nil, fmt.Errorf("Q1 requires the built-in jetdhcpc client")
 		}
 		netConfig.DHCPClient = null.StringFrom("jetdhcpc")
 	}
@@ -346,7 +346,7 @@ func rpcSetNetworkSettings(settings RpcNetworkSettings) (*RpcNetworkSettings, er
 		return nil, err
 	}
 	rebootRequired, postRebootAction := shouldRebootForNetworkChange(config.NetworkConfig, netConfig)
-	if isQ1Pro() && rebootRequired && config.NetworkConfig.Hostname == netConfig.Hostname {
+	if isQ1() && rebootRequired && config.NetworkConfig.Hostname == netConfig.Hostname {
 		ethernet, err := networkManager.GetInterfaceState(NetIfName)
 		if err == nil && !ethernet.Up {
 			// The Ethernet configuration is staged until carrier. Keep the Wi-Fi session alive.
@@ -400,15 +400,15 @@ func rpcSetNetworkSettings(settings RpcNetworkSettings) (*RpcNetworkSettings, er
 
 func rpcRenewDHCPLease() error {
 	iface := NetIfName
-	if isQ1Pro() {
+	if isQ1() {
 		iface = networkManager.PrimaryState().InterfaceName
 	}
 	return networkManager.RenewDHCPLease(iface)
 }
 
 func rpcToggleDHCPClient() error {
-	if isQ1Pro() {
-		return fmt.Errorf("Q1 Pro requires the built-in jetdhcpc client")
+	if isQ1() {
+		return fmt.Errorf("Q1 requires the built-in jetdhcpc client")
 	}
 	switch config.NetworkConfig.DHCPClient.String {
 	case "jetdhcpc":

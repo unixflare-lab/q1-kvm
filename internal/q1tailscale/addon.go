@@ -1,4 +1,4 @@
-// Package q1tailscale manages the optional userspace daemon on a Q1 Pro.
+// Package q1tailscale manages the optional userspace daemon on a Q1.
 package q1tailscale
 
 import (

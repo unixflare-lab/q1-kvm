@@ -223,7 +223,7 @@ func setupRouter() *gin.Engine {
 		protected.POST("/storage/upload", handleUploadHttp)
 		protected.GET("/device/config/export", handleConfigExport)
 		protected.POST("/device/config/import", handleConfigImport)
-		if isQ1Pro() {
+		if isQ1() {
 			protected.POST("/device/tailscale-addon", handleQ1TailscaleInstall)
 			protected.GET("/device/hardware", handleQ1HardwareStatusHTTP)
 		}
@@ -292,7 +292,7 @@ func handleLocalWebRTCSignal(c *gin.Context) {
 	defer wsCon.Close(websocket.StatusNormalClosure, "")
 
 	metadata := gin.H{"deviceVersion": builtAppVersion}
-	if isQ1Pro() && config.VideoCodecPreference == "h265" {
+	if isQ1() && config.VideoCodecPreference == "h265" {
 		metadata["allowLinuxHEVC"] = true
 	}
 	err = wsjson.Write(context.Background(), wsCon, gin.H{"type": "device-metadata", "data": metadata})
@@ -305,7 +305,7 @@ func handleLocalWebRTCSignal(c *gin.Context) {
 	localAuthToken, _ := c.Cookie("authToken")
 	externalIP := externalIPFromHost(c.Request.Host, ownIPAddrs())
 	signalCtx := c.Request.Context()
-	if isQ1Pro() {
+	if isQ1() {
 		signalCtx = q1Tailscale.SignalingContext(signalCtx, c.Request.RemoteAddr, c.Request.Host)
 	}
 	err = handleWebRTCSignalWsMessages(signalCtx, wsCon, false, source, connectionID, localAuthToken, externalIP, &scopedLogger)
@@ -718,7 +718,7 @@ const webReadHeaderTimeout = 10 * time.Second
 
 func RunWebServer() {
 	r := setupRouter()
-	if isQ1Pro() && !config.LocalLoopbackOnly {
+	if isQ1() && !config.LocalLoopbackOnly {
 		syncQ1WireGuardTLS()
 		go q1WireGuard.Run(appCtx, r.Handler())
 	}
@@ -1051,7 +1051,7 @@ func handleDiagnosticsDownload(c *gin.Context) {
 
 		// 1. Application log (full, no truncation)
 		appLog := supervisor.AppLogPath
-		if isQ1Pro() {
+		if isQ1() {
 			appLog = q1LogPath
 			if _, err := os.Stat(q1LogPath + ".1"); err == nil {
 				if err := addFileToZip(zw, "app.log.1", q1LogPath+".1"); err != nil {
@@ -1114,8 +1114,8 @@ func handleDiagnosticsDownload(c *gin.Context) {
 			}
 		}
 
-		// 5. Q1 Pro live hardware telemetry snapshot
-		if isQ1Pro() {
+		// 5. Q1 live hardware telemetry snapshot
+		if isQ1() {
 			hw := readQ1HardwareStatus(q1SysRoot, q1ProcRoot)
 			if hwData, err := json.MarshalIndent(hw, "", "  "); err == nil {
 				if err := addBytesToZip(zw, "q1-hardware.json", hwData); err != nil {

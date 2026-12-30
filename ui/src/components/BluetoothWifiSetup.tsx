@@ -49,7 +49,9 @@ export default function BluetoothWifiSetup() {
         <p>{m.wifi_ble_gestures()}</p>
         <p>{m.wifi_ble_confirm()}</p>
         <p>{m.wifi_ble_pairing()}</p>
-        {status?.pairCode && <p role="status">{m.wifi_ble_pairing_code({ code: status.pairCode })}</p>}
+        {status?.pairCode && (
+          <p role="status">{m.wifi_ble_pairing_code({ code: status.pairCode })}</p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
@@ -78,7 +80,7 @@ export default function BluetoothWifiSetup() {
           >
             {m.wifi_ble_open_client()}
           </a>
-          <a className="underline" href="/static/q1pro-wifi.html" download="q1pro-wifi.html">
+          <a className="underline" href="/static/q1-wifi.html" download="q1-wifi.html">
             {m.wifi_ble_download_client()}
           </a>
         </div>

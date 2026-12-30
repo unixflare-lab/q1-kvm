@@ -208,7 +208,7 @@ func (u *UsbGadget) SoftReconnect() error {
 		return syscall.ENODEV
 	}
 	if u.controllerDevice != "" {
-		// On Q1 Pro stock RV1106 kernel, soft_connect("disconnect") stops the
+		// On Q1 stock RV1106 kernel, soft_connect("disconnect") stops the
 		// DWC3 IRQ while composite functions remain bound; use clean ConfigFS
 		// UDC detach/reattach under hidLifecycle instead.
 		return u.withHIDRebind(func() error { return u.rebindUsb(true) })
@@ -237,7 +237,7 @@ func (u *UsbGadget) rebindUsb(ignoreUnbindError bool) error {
 	// are finally closed, and every open after that fails with ENXIO.
 	u.ResetHIDFiles()
 	if u.controllerDevice != "" {
-		// On Q1 Pro stock RV1106 kernel, write "\n" directly to configfs UDC
+		// On Q1 stock RV1106 kernel, write "\n" directly to configfs UDC
 		// (without soft_connect("disconnect") or dwc3/unbind) so Linux runs
 		// disconnect -> synchronize_irq -> unbind -> udc_stop in safe order.
 		if u.IsGadgetAttachedToUDC() {

@@ -32,7 +32,7 @@ func TestLeaseWithoutGateway(t *testing.T) {
 
 func TestIsolatedDualInterface(t *testing.T) {
 	if os.Getenv("JETKVM_ISOLATED_NETWORK") != "q1-test" {
-		t.Skip("run via tools/q1pro-image/test-network.sh")
+		t.Skip("run via tools/q1-image/test-network.sh")
 	}
 	hostname, _ := os.Hostname()
 	if hostname != "q1-test" {

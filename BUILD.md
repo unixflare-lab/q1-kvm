@@ -9,7 +9,7 @@ Use an x86-64 Linux machine with Go, Node.js 22, npm, GNU Make, a C/C++ compiler
 From the repository root, prepare the cross-compiler and the root filesystem utilities:
 
 ```sh
-tools/q1pro-install/prepare-buildkit.sh ./q1-build-inputs
+tools/q1-install/prepare-buildkit.sh ./q1-build-inputs
 ```
 
 Build the web client and compress the embedded assets:
@@ -30,7 +30,7 @@ file bin/jetkvm_app
 Optionally build ARMv7 fixed-point `libopus.so.0` for 48 kHz stereo Opus audio:
 
 ```sh
-BUILDKIT_PATH="$PWD/q1-build-inputs/sdk" tools/q1pro-image/build-opus.sh ./q1-build-inputs/opus
+BUILDKIT_PATH="$PWD/q1-build-inputs/sdk" tools/q1-image/build-opus.sh ./q1-build-inputs/opus
 ```
 
 The output should be a Linux ARM32 executable. Give it to the installer as `--app bin/jetkvm_app` (and `--opus ./q1-build-inputs/opus/libopus.so.0`). To build the same source as a release, check out its tag. The build embeds the revision and build date. [Install guide](INSTALL.md)
@@ -41,7 +41,7 @@ After building the web client, run the Go tests:
 
 ```sh
 go test ./...
-go test -race ./internal/q1vpn ./internal/q1wifi ./tools/q1pro-ble ./tools/q1pro-maintenance
+go test -race ./internal/q1vpn ./internal/q1wifi ./tools/q1-ble ./tools/q1-maintenance
 ```
 
 The browser fixture serves uncompressed web assets. Rebuild them and run the local Chromium test:
@@ -57,7 +57,7 @@ Run the native video lifecycle test if the compiled app or video driver integrat
 BUILDKIT_PATH="$PWD/q1-build-inputs/sdk" tools/tests/test-video-lifecycle.sh
 ```
 
-The installer writes a local manifest containing the firmware checksum, software volume checksum, and application revision. Keep it with your original backups. The local test harness exercises the factory validator without writing to the device. [Validator setup](tools/q1pro-sysupgrade/README.md)
+The installer writes a local manifest containing the firmware checksum, software volume checksum, and application revision. Keep it with your original backups. The local test harness exercises the factory validator without writing to the device. [Validator setup](tools/q1-sysupgrade/README.md)
 
 ## Code and build inputs
 

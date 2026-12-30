@@ -330,7 +330,7 @@ func (u *UsbGadget) configureUsbGadgetLocked(resetUsb bool, forceRebind bool) (b
 				return nil
 			}
 		}
-		// Q1 Pro (controllerDevice != "") and non-DWC3 UDCs (dummy_hcd) must NOT
+		// Q1 (controllerDevice != "") and non-DWC3 UDCs (dummy_hcd) must NOT
 		// call soft_connect("disconnect") or dwc3/unbind before UDC detach: in
 		// Linux 5.10 udc/core.c, soft_connect("disconnect") calls dwc3_gadget_stop()
 		// (free_irq) BEFORE fsg_unbind/usb_ep_disable, deadlocking ENDTRANSFER.
