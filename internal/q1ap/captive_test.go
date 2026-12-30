@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -101,7 +102,7 @@ func TestWifiFromSignInPage(t *testing.T) {
 	}
 	submit := func(ssid, other, password string) {
 		t.Helper()
-		_, w := p.do("POST", form, url.Values{"ssid": {ssid}, "other": {other}, "password": {password}}, "Origin", "http://192.168.77.1")
+		_, w := p.do("POST", form, url.Values{"ssid": {ssid}, "other": {other}, "password": {password}, "token": {p.portal.token}}, "Origin", "http://captive.apple.com")
 		if w.Code != http.StatusSeeOther {
 			t.Fatalf("submit: %d", w.Code)
 		}
@@ -151,8 +152,11 @@ func TestWifiFromSignInPage(t *testing.T) {
 		t.Fatal("phone would leave before the owner reads the address")
 	}
 
-	if _, w := p.do("POST", form, url.Values{"ssid": {"evil"}}, "Origin", "http://evil.example"); w.Code != http.StatusForbidden {
+	p.do("POST", form, url.Values{"ssid": {"evil"}, "token": {"guess"}})
+	select {
+	case <-wifi.got:
 		t.Fatal("accepted a form of another site")
+	case <-time.After(30 * time.Millisecond):
 	}
 	p.portal.reset()
 	if !strings.Contains(p.page(appleProbe), "Connect the Q1 to Wi-Fi") {
@@ -166,10 +170,46 @@ func TestOpenNetworkHasNoForm(t *testing.T) {
 	if b := p.page(appleProbe); strings.Contains(b, "<form") || strings.Contains(b, "home") || !strings.Contains(b, keepPath) {
 		t.Fatalf("form on an open network: %s", b)
 	}
-	p.do("POST", form, url.Values{"ssid": {"home"}, "password": {"test-password"}})
+	p.do("POST", form, url.Values{"ssid": {"home"}, "password": {"test-password"}, "token": {p.portal.token}})
 	select {
 	case <-wifi.got:
 		t.Fatal("took a password over an open network")
 	case <-time.After(30 * time.Millisecond):
 	}
+}
+
+type browserWifi struct{}
+
+func (browserWifi) Scan() ([]Network, bool, error) {
+	return []Network{{SSID: "home", Secure: true}, {SSID: "cafe"}}, false, nil
+}
+
+func (browserWifi) Provision(ssid, password string) (string, error) {
+	time.Sleep(time.Second)
+	if ssid != "home" || password != "right-password" {
+		return "", errors.New("wrong password")
+	}
+	return "http://192.0.2.10/", nil
+}
+
+// ui/tests/q1-sign-in-page.mjs starts this and opens the page in a browser.
+func TestServeSignInPageToBrowser(t *testing.T) {
+	addr := os.Getenv("Q1AP_BROWSER_ADDR")
+	if addr == "" {
+		t.Skip("needs the browser test")
+	}
+	portal := newPortal(browserWifi{})
+	server := &http.Server{
+		Addr:              addr,
+		ReadHeaderTimeout: time.Second,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// The browser reaches the loopback; make it look like the access point.
+			r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: Address.AsSlice(), Port: 80}))
+			if !portal.serve(w, r, false) {
+				http.NotFound(w, r)
+			}
+		}),
+	}
+	time.AfterFunc(40*time.Second, func() { _ = server.Close() })
+	_ = server.ListenAndServe()
 }

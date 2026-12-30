@@ -1,11 +1,12 @@
 package q1ap
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 	"sync"
 )
@@ -56,7 +57,8 @@ const (
 
 // portal is the sign-in page a phone opens on the access point.
 type portal struct {
-	wifi Wifi
+	wifi  Wifi
+	token string
 
 	mu      sync.Mutex
 	kept    map[netip.Addr]bool
@@ -66,7 +68,9 @@ type portal struct {
 	invalid bool
 }
 
-func newPortal(wifi Wifi) *portal { return &portal{wifi: wifi, kept: map[netip.Addr]bool{}} }
+func newPortal(wifi Wifi) *portal {
+	return &portal{wifi: wifi, token: rand.Text(), kept: map[netip.Addr]bool{}}
+}
 
 // NewTestHandler returns the sign-in page of a protected network for tests of
 // the web server around it.
@@ -160,7 +164,7 @@ func (p *portal) serve(w http.ResponseWriter, r *http.Request, open bool) bool {
 		_, _ = w.Write([]byte(answer.body))
 		return true
 	}
-	view := pageView{Open: open, URL: "http://" + Address.String() + "/", KeepPath: keepPath, WifiPath: wifiPath}
+	view := pageView{Open: open, URL: "http://" + Address.String() + "/", KeepPath: keepPath, WifiPath: wifiPath, Token: p.token}
 	if !foreign && r.URL.Path == keepPath {
 		p.keep(client)
 		view.Kept = true
@@ -182,15 +186,15 @@ func (p *portal) serve(w http.ResponseWriter, r *http.Request, open bool) bool {
 }
 
 func (p *portal) post(w http.ResponseWriter, r *http.Request) {
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "null" {
-		if u, err := url.Parse(origin); err != nil || u.Host != r.Host {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	// The origin cannot tell a foreign site apart: a phone shows the form under
+	// the address of its connectivity check. The token proves the form is ours.
+	if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("token")), []byte(p.token)) != 1 {
+		http.Redirect(w, r, wifiPath, http.StatusSeeOther)
 		return
 	}
 	ssid := r.PostForm.Get("other")

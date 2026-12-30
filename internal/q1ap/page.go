@@ -12,6 +12,7 @@ type pageView struct {
 	Open, Kept                     bool
 	Joining, Done, Failed, Invalid bool
 	Networks                       []Network
+	Token                          string
 	SSID, Address                  string
 	URL, KeepPath, WifiPath        string
 	Refresh                        int
@@ -56,7 +57,7 @@ button,a.b{display:block;width:100%;font:inherit;padding:.75em;border:0;border-r
 {{else if .Open}}<p>{{.T.intro}}</p><p>{{.T.open}}</p><a class="b" href="{{.URL}}{{slice .KeepPath 1}}">{{.T.stay}}</a>
 {{else}}<p>{{.T.intro}}</p><h2>{{.T.choose}}</h2>
 {{if .Failed}}<p class="e" role="alert"><b>{{.SSID}}</b>: {{if .Invalid}}{{.T.invalid}}{{else}}{{.T.failed}}{{end}}</p>{{end}}
-<form method="post" action="{{.URL}}{{slice .WifiPath 1}}" autocomplete="off">
+<form method="post" action="{{.URL}}{{slice .WifiPath 1}}" autocomplete="off"><input type="hidden" name="token" value="{{.Token}}">
 {{range .Networks}}<label class="n"><input type="radio" name="ssid" value="{{.SSID}}"{{if eq .SSID $.SSID}} checked{{end}}><span>{{.SSID}}</span><small>{{if .Saved}}{{$.T.saved}}{{else if not .Secure}}{{$.T.nopassword}}{{end}}</small></label>
 {{else}}<p>{{if .Refresh}}{{.T.searching}}{{else}}{{.T.none}}{{end}}</p>{{end}}
 <details{{if not .Networks}} open{{end}}><summary>{{.T.other}}</summary><input type="text" name="other" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="{{.T.name}}" placeholder="{{.T.name}}"></details>
