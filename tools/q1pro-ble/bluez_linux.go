@@ -100,7 +100,9 @@ func (c *characteristic) properties() values {
 	flags := []string{"read", "notify"}
 	switch c.id {
 	case 3:
-		flags = []string{"write", "secure-write"}
+		// Some clients write without a response even where it is not offered, and
+		// iOS then drops the data. secure-write covers both kinds of write.
+		flags = []string{"write", "write-without-response", "secure-write"}
 	case 5:
 		flags = []string{"read"}
 	}
@@ -181,7 +183,7 @@ func (a pairingAgent) AuthorizeService(peer dbus.ObjectPath, service string) *db
 	return a.RequestAuthorization(peer)
 }
 func (pairingAgent) Release() *dbus.Error  { return nil }
-func (a pairingAgent) Cancel() *dbus.Error { a.s.cancelPair(); return nil }
+func (a pairingAgent) Cancel() *dbus.Error { a.s.pairingEnded(""); return nil }
 
 type gatt struct {
 	conn    *dbus.Conn
@@ -227,9 +229,48 @@ func (g *gatt) export() error {
 }
 
 func (g *gatt) invoke(ctx context.Context, path dbus.ObjectPath, method string, args ...any) error {
-	call, stop := context.WithTimeout(ctx, 5*time.Second)
+	return g.invokeFor(ctx, 5*time.Second, path, method, args...)
+}
+
+func (g *gatt) invokeFor(ctx context.Context, limit time.Duration, path dbus.ObjectPath, method string, args ...any) error {
+	call, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	return g.conn.Object(bluez, path).CallWithContext(call, method, 0, args...).Err
+}
+
+func (g *gatt) set(ctx context.Context, key string, value any) error {
+	return g.invoke(ctx, g.adapter, props+".Set", "org.bluez.Adapter1", key, dbus.MakeVariant(value))
+}
+
+// powerCycle resets the controller. It keeps its connections and
+// advertisements when its UART driver goes away, and Linux resets this kind of
+// controller only on power off. Leftovers make a new advertisement fail.
+func (g *gatt) powerCycle(ctx context.Context) error {
+	for _, on := range []bool{true, false, true} {
+		if err := g.set(ctx, "Powered", on); err != nil {
+			return fmt.Errorf("switch Bluetooth power to %t: %w", on, err)
+		}
+	}
+	return nil
+}
+
+// pair asks the authorized client to encrypt the link. Otherwise pairing starts
+// only if the client writes with a response and handles the refusal.
+func (g *gatt) pair(ctx context.Context, peer string) {
+	err := g.invokeFor(ctx, 60*time.Second, dbus.ObjectPath(peer), "org.bluez.Device1.Pair")
+	var reply dbus.Error
+	if errors.As(err, &reply) && (reply.Name == bluez+".Error.AlreadyExists" || reply.Name == bluez+".Error.InProgress") {
+		// Paired before, or the client started pairing itself. In the second
+		// case the Paired property reports the end.
+		return
+	}
+	if err != nil {
+		logger.Warn().Err(err).Msg("Bluetooth pairing failed")
+		g.s.pairingFailed(peer)
+		return
+	}
+	g.s.pairingEnded(peer)
+	logger.Info().Msg("Bluetooth client paired")
 }
 
 func (g *gatt) notify(before, after snapshot) {
@@ -278,6 +319,9 @@ func (g *gatt) connection(sig *dbus.Signal) {
 	if !strings.HasPrefix(string(p), string(g.adapter)+"/dev_") {
 		return
 	}
+	if paired, ok := changed["Paired"].Value().(bool); ok && paired {
+		g.s.pairingEnded(string(p))
+	}
 	if connected, ok := changed["Connected"].Value().(bool); ok {
 		g.s.connected(string(p), connected)
 	}
@@ -295,10 +339,13 @@ func (g *gatt) serve(ctx context.Context) error {
 			return err
 		}
 	}
-	set := func(key string, value any) error {
-		return g.invoke(ctx, g.adapter, props+".Set", "org.bluez.Adapter1", key, dbus.MakeVariant(value))
-	}
-	if err := set("Powered", true); err != nil {
+	// Disconnect clients and reset the controller before the driver goes away.
+	defer func() {
+		if err := g.set(context.WithoutCancel(ctx), "Powered", false); err != nil {
+			logger.Warn().Err(err).Msg("failed to switch Bluetooth off")
+		}
+	}()
+	if err := g.powerCycle(ctx); err != nil {
 		return err
 	}
 	if err := g.invoke(ctx, "/org/bluez", agentManager+".RegisterAgent", agentPath, "DisplayYesNo"); err != nil {
@@ -307,7 +354,7 @@ func (g *gatt) serve(ctx context.Context) error {
 	if err := g.invoke(ctx, "/org/bluez", agentManager+".RequestDefaultAgent", agentPath); err != nil {
 		return err
 	}
-	if err := set("Pairable", true); err != nil {
+	if err := g.set(ctx, "Pairable", true); err != nil {
 		return err
 	}
 	if err := g.invoke(ctx, g.adapter, "org.bluez.GattManager1.RegisterApplication", root, values{}); err != nil {
@@ -345,6 +392,12 @@ func (g *gatt) serve(ctx context.Context) error {
 			g.connection(sig)
 		case <-g.s.updates:
 			next := g.s.read()
+			if last.state != next.state {
+				logger.Info().Uint8("state", next.state).Uint8("error", next.code).Msg("Bluetooth setup state changed")
+			}
+			if last.state == requireAuthorization && next.state == authorized {
+				go g.pair(ctx, g.s.grantedPeer())
+			}
 			indicator := next.state + '0'
 			if next.confirming {
 				indicator = 'P'
@@ -418,7 +471,8 @@ func runPeripheral(ctx context.Context, s *session) error {
 		case <-radio.Done():
 			return radio.Err()
 		}
-		conn, err := dbus.Connect(busAddress, dbus.WithContext(ctx))
+		// Not bound to ctx: serve still has to switch the radio off afterwards.
+		conn, err := dbus.Connect(busAddress)
 		if err != nil {
 			continue
 		}

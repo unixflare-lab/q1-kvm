@@ -18,9 +18,8 @@ const (
 )
 
 type pairing struct {
-	peer   string
-	code   uint32
-	answer chan bool
+	peer string
+	code uint32
 }
 
 type snapshot struct {
@@ -69,10 +68,8 @@ func (s *session) connected(peer string, on bool) {
 	}
 	delete(s.peers, peer)
 	if s.pair != nil && peer == s.pair.peer {
-		select {
-		case s.pair.answer <- false:
-		default:
-		}
+		s.pair = nil
+		s.signal()
 	}
 	if peer == s.granted && s.value.state == authorized {
 		s.granted = ""
@@ -86,13 +83,6 @@ func (s *session) connected(peer string, on bool) {
 func (s *session) authorize() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.pair != nil && len(s.peers) == 1 && s.peers[s.pair.peer] && s.ctx.Err() == nil {
-		select {
-		case s.pair.answer <- true:
-		default:
-		}
-		return true
-	}
 	if s.value.state != requireAuthorization || len(s.peers) != 1 || s.ctx.Err() != nil {
 		return false
 	}
@@ -112,6 +102,12 @@ func (s *session) mayPair(peer string) bool {
 		(s.value.state == authorized || s.value.state == provisioning)
 }
 
+func (s *session) grantedPeer() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.granted
+}
+
 func (s *session) passkey() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,40 +117,45 @@ func (s *session) passkey() string {
 	return fmt.Sprintf("%06d", s.pair.code)
 }
 
+// confirm accepts the pairing of the client that the button press authorized.
+// The Q1 cannot show the code itself, so the comparison happens on the client,
+// with the code an open admin session displays meanwhile.
 func (s *session) confirm(peer string, passkey uint32) bool {
 	s.mu.Lock()
-	if s.pair != nil || peer == "" || peer != s.granted || !s.peers[peer] || len(s.peers) != 1 || s.ctx.Err() != nil {
-		s.mu.Unlock()
+	defer s.mu.Unlock()
+	if peer == "" || peer != s.granted || !s.peers[peer] || len(s.peers) != 1 || s.ctx.Err() != nil {
 		return false
 	}
-	p := &pairing{peer: peer, code: passkey, answer: make(chan bool, 1)}
-	s.pair = p
+	s.pair = &pairing{peer: peer, code: passkey}
 	s.signal()
-	s.mu.Unlock()
-	timer := time.NewTimer(30 * time.Second)
-	defer timer.Stop()
-	ok := false
-	select {
-	case ok = <-p.answer:
-	case <-timer.C:
-	case <-s.ctx.Done():
+	return true
+}
+
+// pairingEnded clears the prompt; an empty peer stands for any client.
+func (s *session) pairingEnded(peer string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pair != nil && (peer == "" || peer == s.pair.peer) {
+		s.pair = nil
+		s.signal()
 	}
+}
+
+// pairingFailed withdraws the authorization, so the client asks for the button
+// again. Its writes over the plain link would get lost without an error.
+func (s *session) pairingFailed(peer string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pair = nil
-	s.signal()
-	return ok && s.ctx.Err() == nil && s.peers[peer] && peer == s.granted && len(s.peers) == 1
-}
-
-func (s *session) cancelPair() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pair != nil {
-		select {
-		case s.pair.answer <- false:
-		default:
-		}
+	if peer == "" || peer != s.granted || s.value.state != authorized {
+		s.signal()
+		return
 	}
+	s.granted = ""
+	clear(s.pending)
+	s.pending = nil
+	s.value = snapshot{state: requireAuthorization, code: 4}
+	s.signal()
 }
 
 func checksum(frame []byte) byte {

@@ -16,7 +16,7 @@ from stock import convert, read_stock, VOLUME_SIZE
 HERE = Path(__file__).resolve().parent
 TOOLCHAIN = "arm-rockchip830-linux-uclibcgnueabihf"
 KERNEL = "5.10.160-android"
-SYSTEM_VERSION = "0.1.0-q1.9"
+SYSTEM_VERSION = "0.1.0-q1.10"
 ALSA = "usr/lib/libasound.so.2.0.0"
 # The RK628 HDMI-RX bridge needs no per-device firmware blob (unlike the Q1 Pro
 # LT7911D). Only the Rockit MCU firmware is required.

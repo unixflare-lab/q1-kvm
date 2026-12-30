@@ -1383,7 +1383,7 @@
     "wifi_ble_gestures": "On a new Q1 or after allowing transfer here, press the device button twice quickly. On a previously configured Q1 without a transfer, press five times quickly. Release the button between presses.",
     "wifi_ble_handoff_error": "Could not change transfer permission. A local password is required to allow a transfer here.",
     "wifi_ble_open_client": "Open HTTPS Improv client",
-    "wifi_ble_pairing": "For a new pairing, your phone shows a Bluetooth pairing dialog and the Q1 flashes cyan. Press the button on the Q1 once more and confirm on the phone.",
+    "wifi_ble_pairing": "For a new pairing, your phone shows a Bluetooth pairing dialog and the Q1 flashes cyan. Confirm on the phone before you enter the network. If a phone that paired before cannot connect, remove the Q1 from its Bluetooth devices.",
     "wifi_ble_pairing_code": "Check that the pairing code on the phone matches {code}.",
     "wifi_ble_radio_error": "The Bluetooth radio could not start. Ethernet and Wi-Fi settings remain accessible.",
     "wifi_ble_title": "Phone Wi-Fi setup",

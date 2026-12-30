@@ -5,7 +5,7 @@ The Q1 Pro receives the SSID and password over Bluetooth LE with physical confir
 1. On Android use Chrome. On iPhone use a browser with Web Bluetooth support, such as Bluefy. Open an HTTPS Improv client or serve the downloadable `q1pro-wifi.html` from a trusted HTTPS origin. [Improv client](https://toolbox.openhomefoundation.org/improv/) · [Bluefy](https://bluefy.app/)
 2. On a fresh Q1 Pro, press the case button twice. To use two presses on a configured Q1 Pro, first select **Settings → Network → Allow one transfer** in the local admin session. The approval expires after 24 hours or one handoff. A configured board also accepts five quick presses for physical setup.
 3. While the case light flashes blue, select **JetKVM Q1 Pro** on the phone. Press the case button once to authorize the connected phone. The setup window lasts up to two minutes.
-4. Enter the SSID and password. If the phone asks to pair, confirm the prompt. When the case light flashes cyan, confirm with another short press. An open admin session can display the numeric comparison code.
+4. The phone asks to pair and the case light flashes cyan. Confirm on the phone, then enter the SSID and password. An open admin session displays the code to compare. If pairing fails, press the button again. The Q1 forgets pairings when it restarts, so a phone that paired before may need to forget **JetKVM Q1 Pro** in its Bluetooth settings first.
 5. Open the address returned after the device joins the network. If the new connection fails, the Q1 Pro reloads the previously saved network. The JetKVM administrator password remains in use.
 
 ## Transport

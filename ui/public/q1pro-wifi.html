@@ -57,7 +57,7 @@ function updateState(v) {
   state = v;
   pending = v === 3;
   const states = [ "", t("Коротко нажмите кнопку на корпусе Q1 для подтверждения.", "Briefly press the Q1 button to confirm."),
-    t("Введите данные Wi-Fi. При запросе сопряжения и голубом мигании ещё раз коротко нажмите кнопку Q1 и подтвердите на телефоне.", "Enter the Wi-Fi credentials. If a pairing prompt appears and the Q1 blinks cyan, briefly press its button again and confirm on the phone."), t("Q1 подключается к сети…", "Q1 is joining the network…"),
+    t("Подтвердите запрос сопряжения, если он появился, и введите данные Wi-Fi.", "Confirm the pairing prompt if one appears, then enter the Wi-Fi credentials."), t("Q1 подключается к сети…", "Q1 is joining the network…"),
     t("Q1 подключён к Wi-Fi.", "Q1 is connected to Wi-Fi.") ];
   if (states[v]) message(states[v]);
   refresh();
@@ -138,7 +138,7 @@ el("form").addEventListener("submit", async ev => {
     el("pass").value = "";
   } catch {
     pending=false; refresh();
-    message(t("Передача не завершилась. При голубом мигании коротко нажмите кнопку Q1, подтвердите сопряжение на телефоне и выберите Q1 ещё раз.", "Transfer failed. When the Q1 blinks cyan, press its button, confirm pairing on the phone and select the Q1 again."));
+    message(t("Передача не завершилась. Выберите Q1 ещё раз, коротко нажмите его кнопку и подтвердите сопряжение.", "Transfer failed. Select the Q1 again, briefly press its button and confirm pairing."));
   } finally { password.fill(0); frame.fill(0); }
 });
 if (!window.isSecureContext || !navigator.bluetooth) {

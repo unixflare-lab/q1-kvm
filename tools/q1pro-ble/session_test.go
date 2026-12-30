@@ -68,6 +68,32 @@ func TestPhysicalPeerAuthorizationAndFraming(t *testing.T) {
 		t.Fatal("reused completed authorization")
 	}
 }
+func TestPairingNeedsOnePress(t *testing.T) {
+	s := newSession(context.Background(), nil)
+	s.connected("phone", true)
+	if s.confirm("phone", 123456) {
+		t.Fatal("paired before the button press")
+	}
+	s.authorize()
+	if s.confirm("other", 123456) || !s.confirm("phone", 42) {
+		t.Fatal("wrong client paired")
+	}
+	if !s.read().confirming || s.passkey() != "000042" {
+		t.Fatal("no pairing prompt")
+	}
+	s.pairingEnded("phone")
+	if s.read().confirming || s.passkey() != "" || s.read().state != authorized {
+		t.Fatal("prompt outlived the pairing")
+	}
+	s.confirm("phone", 42)
+	s.pairingFailed("phone")
+	if v := s.read(); v.confirming || v.state != requireAuthorization || v.code != 4 || s.mayPair("phone") {
+		t.Fatal("failed pairing kept the authorization")
+	}
+	if !s.authorize() || s.read().code != 0 {
+		t.Fatal("a new press did not allow another attempt")
+	}
+}
 func TestAssociationFailureKeepsOneAuthorizedPeer(t *testing.T) {
 	s := newSession(context.Background(), func(context.Context, string, string) (string, error) { return "", errors.New("network rejected") })
 	s.connected("one", true)

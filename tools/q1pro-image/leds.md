@@ -17,7 +17,7 @@ The stock DT describes only the two Ethernet LEDs, through `gpio-leds`. The case
 | Blue, 150 ms on / 350 ms off | Wi-Fi scan, association or key exchange |
 | Solid yellow | A link is up and the device is waiting for an address |
 | Blue, 150 ms on / 150 ms off | Bluetooth Wi-Fi setup is open. Select the device in the phone client |
-| Cyan, 150 ms on / 150 ms off | Bluetooth pairing awaits physical confirmation |
+| Cyan, 150 ms on / 150 ms off | Bluetooth pairing awaits confirmation on the phone or computer |
 | Solid blue during Bluetooth setup | The current phone can send a Wi-Fi profile |
 | Solid green | Ethernet link and a usable address |
 | Solid blue outside Bluetooth setup | Wi-Fi is ready |

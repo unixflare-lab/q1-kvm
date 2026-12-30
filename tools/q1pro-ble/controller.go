@@ -9,7 +9,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jetkvm/kvm/internal/logging"
 )
+
+var logger = logging.GetSubsystemLogger("q1ble")
 
 type Controller struct {
 	mu        sync.Mutex
@@ -142,7 +146,13 @@ func (c *Controller) tap(ctx context.Context, now time.Time) {
 	s := newSession(window, c.provision)
 	c.window, c.cancel, c.failure = s, cancel, false
 	go func() {
+		logger.Info().Msg("Bluetooth setup window opened")
 		err := c.radio(window, s)
+		if err != nil && window.Err() == nil {
+			logger.Warn().Err(err).Msg("Bluetooth setup failed")
+		} else {
+			logger.Info().Msg("Bluetooth setup window closed")
+		}
 		c.mu.Lock()
 		c.failure = err != nil && window.Err() == nil
 		c.window, c.cancel = nil, nil

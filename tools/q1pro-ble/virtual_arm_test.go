@@ -194,10 +194,6 @@ func TestVirtualBluetoothToWPA2(t *testing.T) {
 	check(call("/org/bluez", agentManager+".RegisterAgent", dbus.ObjectPath("/phone"), "DisplayYesNo"))
 	pairResult := make(chan error, 1)
 	go func() { pairResult <- call(device, "org.bluez.Device1.Pair") }()
-	wait("phone and Q1 pairing confirmation", 7*time.Second, func() bool { return s.read().confirming })
-	if !s.authorize() {
-		t.Fatal("physical confirmation did not approve the selected phone")
-	}
 	check(<-pairResult)
 	wait("LE Secure Connections DHKey check", time.Second, dhCheck.Load)
 	if !bytes.Equal(remoteRead(1), []byte{2}) {
