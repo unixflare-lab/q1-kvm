@@ -17,10 +17,10 @@ type Manager struct {
 	onChange func()
 	portal   *portal
 
-	mu     sync.Mutex
-	active bool
-	open   bool
-	wake   chan struct{}
+	mu        sync.Mutex
+	active    bool
+	byDefault bool
+	wake      chan struct{}
 }
 
 // New creates a manager. onChange runs after the access point starts or stops.
@@ -28,11 +28,12 @@ func New(ssid func() string, config func() Config, wifi Wifi, onChange func()) *
 	return &Manager{ssid: ssid, config: config, onChange: onChange, portal: newPortal(wifi), wake: make(chan struct{}, 1)}
 }
 
-// Active reports whether the network is on the air, and whether it is open.
-func (m *Manager) Active() (active, open bool) {
+// Active reports whether the network is on the air, and whether it uses the
+// default password.
+func (m *Manager) Active() (active, byDefault bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.active, m.open
+	return m.active, m.byDefault
 }
 
 // Refresh applies a changed configuration without delay.
@@ -45,13 +46,13 @@ func (m *Manager) Refresh() {
 
 // ServeCaptive answers requests that belong to the sign-in page of a phone.
 func (m *Manager) ServeCaptive(w http.ResponseWriter, r *http.Request) bool {
-	active, open := m.Active()
-	return active && m.portal.serve(w, r, open)
+	active, byDefault := m.Active()
+	return active && m.portal.serve(w, r, byDefault && m.config().Claimed)
 }
 
-func (m *Manager) set(active, open bool) {
+func (m *Manager) set(active, byDefault bool) {
 	m.mu.Lock()
-	m.active, m.open = active, open
+	m.active, m.byDefault = active, byDefault
 	m.mu.Unlock()
 	m.portal.reset()
 	m.onChange()
@@ -85,7 +86,7 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-m.wake:
 		}
 		c := m.config()
-		want := p.next(time.Now(), online(), c, ap != nil, ap != nil && ap.open)
+		want := p.next(time.Now(), online(), c, ap != nil, ap != nil && ap.byDefault)
 		switch {
 		case ap != nil && ap.failed():
 			p.retryAt = time.Now().Add(retryAfter)
@@ -100,8 +101,8 @@ func (m *Manager) Run(ctx context.Context) {
 				continue
 			}
 			ap = next
-			m.set(true, ap.open)
-			logger.Info().Bool("open", ap.open).Msg("access point started")
+			m.set(true, ap.byDefault)
+			logger.Info().Bool("default_password", ap.byDefault).Msg("access point started")
 		}
 	}
 }

@@ -79,19 +79,20 @@ func nl80211(command uint8, attributes ...*nl.RtAttr) error {
 }
 
 func supplicantConfig(ssid, psk string) string {
-	security := "key_mgmt=NONE"
+	security := "key_mgmt=SAE\n\tieee80211w=2\n\tsae_password=\"" + DefaultPassword + "\""
 	if psk != "" {
-		security = "key_mgmt=WPA-PSK\n\tproto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP\n\tpsk=" + psk
+		security = "key_mgmt=WPA-PSK\n\tpsk=" + psk
 	}
+	security += "\n\tproto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP"
 	return fmt.Sprintf("ctrl_interface=%s/ctrl\nnetwork={\n\tssid=%x\n\tmode=2\n\tfrequency=2437\n\t%s\n}\n", runDir, ssid, security)
 }
 
 // running is one access point with its services.
 type running struct {
-	open  bool
-	cmd   *exec.Cmd
-	exit  chan struct{}
-	close []func()
+	byDefault bool // uses the default password
+	cmd       *exec.Cmd
+	exit      chan struct{}
+	close     []func()
 }
 
 func (r *running) failed() bool {
@@ -111,7 +112,7 @@ func (r *running) stop() {
 }
 
 func start(ctx context.Context, ssid, psk string) (r *running, err error) {
-	r = &running{open: psk == "", exit: make(chan struct{})}
+	r = &running{byDefault: psk == "", exit: make(chan struct{})}
 	defer func() {
 		if err != nil {
 			r.stop()

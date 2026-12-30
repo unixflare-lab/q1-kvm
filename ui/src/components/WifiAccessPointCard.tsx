@@ -14,7 +14,6 @@ interface AccessPointStatus {
   ssid: string;
   passwordSet: boolean;
   active: boolean;
-  open: boolean;
   address: string;
 }
 

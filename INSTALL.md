@@ -92,6 +92,8 @@ Run `sha256sum q1-install/*.bin` and compare each digest with the `sha256` field
 5. Wait for the success page and automatic reboot. Keep power and Ethernet connected while the device writes the image and restarts.
 6. Connect Q1 to your regular LAN with DHCP. Find its address in the router's client list or browse the local DNS-SD service `_jetkvm._tcp`. Open that address in a browser and set a local password. Connect the controlled computer's DisplayPort Alt Mode and USB data cable to **port 5**.
 
+   Without a LAN cable, wait two minutes after the start until the case light slowly flashes cyan. Join the Wi-Fi network `JetKVM-Q1-XXXX` with the password `jetkvm-q1` and pick your own network on the page that opens. This needs a phone or computer with WPA3. The default password works only until the first setup. Afterwards, set your own under **Settings → Network → Own Wi-Fi network**.
+
 The Q1 Pro can advertise a `.local` hostname on networks with mDNS. The normal DHCP address may differ from the isolated recovery address. The USB-C port numbers refer to the [Oray Q1 Pro connector diagram](https://service.oray.com/question/61207.html).
 
 ## 4. Verify the first boot

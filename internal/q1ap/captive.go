@@ -143,9 +143,10 @@ func foreignHost(r *http.Request) bool {
 }
 
 // serve handles the sign-in page. It reports false for everything else, which
-// the normal server answers. On an open network the page has no form: the
-// password would be readable over the air, while the KVM page encrypts it.
-func (p *portal) serve(w http.ResponseWriter, r *http.Request, open bool) bool {
+// the normal server answers. A set up Q1 may still run the network with the
+// default password for a while. Everyone knows that password, so noForm sends
+// the owner to the KVM page, which asks for theirs.
+func (p *portal) serve(w http.ResponseWriter, r *http.Request, noForm bool) bool {
 	if !toAccessPoint(r) {
 		return false
 	}
@@ -164,11 +165,11 @@ func (p *portal) serve(w http.ResponseWriter, r *http.Request, open bool) bool {
 		_, _ = w.Write([]byte(answer.body))
 		return true
 	}
-	view := pageView{Open: open, URL: "http://" + Address.String() + "/", KeepPath: keepPath, WifiPath: wifiPath, Token: p.token}
+	view := pageView{NoForm: noForm, URL: "http://" + Address.String() + "/", KeepPath: keepPath, WifiPath: wifiPath, Token: p.token}
 	if !foreign && r.URL.Path == keepPath {
 		p.keep(client)
 		view.Kept = true
-	} else if !open {
+	} else if !noForm {
 		if r.Method == http.MethodPost && !foreign && r.URL.Path == wifiPath {
 			p.post(w, r)
 			return true

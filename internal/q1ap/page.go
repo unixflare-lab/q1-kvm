@@ -9,7 +9,7 @@ import (
 type pageView struct {
 	T                              map[string]string
 	Lang                           string
-	Open, Kept                     bool
+	NoForm, Kept                   bool
 	Joining, Done, Failed, Invalid bool
 	Networks                       []Network
 	Token                          string
@@ -54,7 +54,7 @@ button,a.b{display:block;width:100%;font:inherit;padding:.75em;border:0;border-r
 {{if .Kept}}<p>{{.T.kept}} <b>{{.URL}}</b></p>
 {{else if .Joining}}<p>{{.T.joining}} <b>{{.SSID}}</b>…</p><p>{{.T.wait}}</p>
 {{else if .Done}}<h2>{{.T.done}} <b>{{.SSID}}</b></h2><p>{{.T.next}} <b>{{.Address}}</b></p><p>{{.T.ends}}</p><p><a href="{{.URL}}{{slice .WifiPath 1}}?again">{{.T.change}}</a></p>
-{{else if .Open}}<p>{{.T.intro}}</p><p>{{.T.open}}</p><a class="b" href="{{.URL}}{{slice .KeepPath 1}}">{{.T.stay}}</a>
+{{else if .NoForm}}<p>{{.T.intro}}</p><p>{{.T.open}}</p><a class="b" href="{{.URL}}{{slice .KeepPath 1}}">{{.T.stay}}</a>
 {{else}}<p>{{.T.intro}}</p><h2>{{.T.choose}}</h2>
 {{if .Failed}}<p class="e" role="alert"><b>{{.SSID}}</b>: {{if .Invalid}}{{.T.invalid}}{{else}}{{.T.failed}}{{end}}</p>{{end}}
 <form method="post" action="{{.URL}}{{slice .WifiPath 1}}" autocomplete="off"><input type="hidden" name="token" value="{{.Token}}">

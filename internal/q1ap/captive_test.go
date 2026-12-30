@@ -33,7 +33,7 @@ func (f *fakeWifi) Provision(ssid, password string) (string, error) {
 type phone struct {
 	t      *testing.T
 	portal *portal
-	open   bool
+	noForm bool
 	local  string
 }
 
@@ -48,7 +48,7 @@ func (p phone) do(method, target string, form url.Values, header ...string) (boo
 	r.RemoteAddr = "192.168.77.10:50000"
 	r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP(p.local), Port: 80}))
 	w := httptest.NewRecorder()
-	return p.portal.serve(w, r, p.open), w
+	return p.portal.serve(w, r, p.noForm), w
 }
 
 func (p phone) page(target string, header ...string) string {
@@ -164,16 +164,16 @@ func TestWifiFromSignInPage(t *testing.T) {
 	}
 }
 
-func TestOpenNetworkHasNoForm(t *testing.T) {
+func TestNoFormWithDefaultPasswordAfterSetup(t *testing.T) {
 	wifi := &fakeWifi{networks: []Network{{SSID: "home", Secure: true}}, got: make(chan [2]string, 1)}
-	p := phone{t: t, portal: newPortal(wifi), open: true, local: "192.168.77.1"}
+	p := phone{t: t, portal: newPortal(wifi), noForm: true, local: "192.168.77.1"}
 	if b := p.page(appleProbe); strings.Contains(b, "<form") || strings.Contains(b, "home") || !strings.Contains(b, keepPath) {
-		t.Fatalf("form on an open network: %s", b)
+		t.Fatalf("form shown: %s", b)
 	}
 	p.do("POST", form, url.Values{"ssid": {"home"}, "password": {"test-password"}, "token": {p.portal.token}})
 	select {
 	case <-wifi.got:
-		t.Fatal("took a password over an open network")
+		t.Fatal("form accepted")
 	case <-time.After(30 * time.Millisecond):
 	}
 }

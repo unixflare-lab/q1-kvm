@@ -24,7 +24,6 @@ type Q1AccessPointStatus struct {
 	SSID        string `json:"ssid"`
 	PasswordSet bool   `json:"passwordSet"`
 	Active      bool   `json:"active"`
-	Open        bool   `json:"open"`
 	Address     string `json:"address"`
 }
 
@@ -97,12 +96,12 @@ func registerQ1AccessPoint() *q1ap.Manager {
 
 	status := func() Q1AccessPointStatus {
 		ssid := q1AccessPointSSID()
-		active, open := manager.Active()
+		active, _ := manager.Active()
 		configLock.Lock()
 		defer configLock.Unlock()
 		return Q1AccessPointStatus{
 			Enabled: !config.Q1AccessPoint.Disabled, SSID: ssid, PasswordSet: q1AccessPointKey(config.Q1AccessPoint, ssid) != "",
-			Active: active, Open: open, Address: "http://" + q1ap.Address.String() + "/",
+			Active: active, Address: "http://" + q1ap.Address.String() + "/",
 		}
 	}
 	rpcHandlers["getQ1AccessPoint"] = RPCHandler{Func: func() (Q1AccessPointStatus, error) { return status(), nil }}

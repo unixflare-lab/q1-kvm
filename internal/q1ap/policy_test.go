@@ -42,11 +42,11 @@ func TestPolicy(t *testing.T) {
 		t.Fatal("new device did not open its network")
 	}
 	claimed := Config{Enabled: true, Claimed: true}
-	if !p.next(at(time.Hour), false, claimed, true, true) || !p.next(at(time.Hour+openLimit-time.Second), false, claimed, true, true) {
+	if !p.next(at(time.Hour), false, claimed, true, true) || !p.next(at(time.Hour+defaultLimit-time.Second), false, claimed, true, true) {
 		t.Fatal("the owner lost the network during the first setup")
 	}
-	if p.next(at(time.Hour+openLimit), false, claimed, true, true) {
-		t.Fatal("an open network stayed after the setup")
+	if p.next(at(time.Hour+defaultLimit), false, claimed, true, true) {
+		t.Fatal("the default password stayed after the setup")
 	}
 
 	p = &policy{retryAt: at(time.Hour)}
